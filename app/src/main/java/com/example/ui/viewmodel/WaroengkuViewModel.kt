@@ -3,6 +3,7 @@ package com.example.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.model.CartItem
+import com.example.data.model.PriceUnit
 import com.example.data.model.Product
 import com.example.data.model.UiState
 import com.example.data.model.WarungProfile
@@ -118,10 +119,17 @@ class WaroengkuViewModel(
         }
     }
 
-    fun addProduct(name: String, price: Long, successMsg: String, onSuccess: () -> Unit) {
+    fun addProduct(
+        name: String,
+        pricePcs: Long?,
+        priceRenceng: Long?,
+        priceDus: Long?,
+        successMsg: String,
+        onSuccess: () -> Unit
+    ) {
         viewModelScope.launch {
             _isSaving.value = true
-            val result = repository.addProduct(name, price)
+            val result = repository.addProduct(name, pricePcs, priceRenceng, priceDus)
             _isSaving.value = false
             result.onSuccess {
                 _events.tryEmit(UiEvent.Message(successMsg))
@@ -132,10 +140,18 @@ class WaroengkuViewModel(
         }
     }
 
-    fun updateProduct(productId: String, name: String, price: Long, successMsg: String, onSuccess: () -> Unit) {
+    fun updateProduct(
+        productId: String,
+        name: String,
+        pricePcs: Long?,
+        priceRenceng: Long?,
+        priceDus: Long?,
+        successMsg: String,
+        onSuccess: () -> Unit
+    ) {
         viewModelScope.launch {
             _isSaving.value = true
-            val result = repository.updateProduct(productId, name, price)
+            val result = repository.updateProduct(productId, name, pricePcs, priceRenceng, priceDus)
             _isSaving.value = false
             result.onSuccess {
                 _events.tryEmit(UiEvent.Message(successMsg))
@@ -157,11 +173,17 @@ class WaroengkuViewModel(
         }
     }
 
-    fun addToCart(product: Product, quantity: Long, addedMsgSuffix: String) {
+    fun addToCart(
+        product: Product,
+        unit: PriceUnit,
+        unitPrice: Long,
+        quantity: Long,
+        addedMsgSuffix: String
+    ) {
         viewModelScope.launch {
-            val result = repository.addOrIncrementCartItem(product, quantity)
+            val result = repository.addOrIncrementCartItem(product, unit, unitPrice, quantity)
             result.onSuccess {
-                _events.tryEmit(UiEvent.Message("${product.name} ($quantity) $addedMsgSuffix"))
+                _events.tryEmit(UiEvent.Message("${product.name} ($quantity ${unit.code}) $addedMsgSuffix"))
             }.onFailure {
                 _events.tryEmit(UiEvent.Message(it.localizedMessage ?: "Gagal memasukkan ke keranjang"))
             }

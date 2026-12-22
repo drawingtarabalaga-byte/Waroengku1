@@ -27,8 +27,21 @@ interface WaroengkuDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertProduct(product: ProductEntity)
 
-    @Query("UPDATE products SET name = :name, nameLower = :nameLower, price = :price, updatedAtMillis = :updatedAt WHERE id = :id")
-    suspend fun updateProduct(id: String, name: String, nameLower: String, price: Long, updatedAt: Long)
+    @Query(
+        "UPDATE products SET name = :name, nameLower = :nameLower, price = :price, " +
+            "pricePcs = :pricePcs, priceRenceng = :priceRenceng, priceDus = :priceDus, " +
+            "updatedAtMillis = :updatedAt WHERE id = :id"
+    )
+    suspend fun updateProduct(
+        id: String,
+        name: String,
+        nameLower: String,
+        price: Long,
+        pricePcs: Long?,
+        priceRenceng: Long?,
+        priceDus: Long?,
+        updatedAt: Long
+    )
 
     @Query("DELETE FROM products WHERE id = :id")
     suspend fun deleteProduct(id: String)
@@ -37,7 +50,7 @@ interface WaroengkuDao {
     suspend fun deleteAllProducts()
 
     // Cart Items
-    @Query("SELECT * FROM cart_items ORDER BY LOWER(productName) ASC")
+    @Query("SELECT * FROM cart_items ORDER BY LOWER(productName) ASC, unit ASC")
     fun observeCart(): Flow<List<CartItemEntity>>
 
     @Query("SELECT * FROM cart_items WHERE id = :id LIMIT 1")

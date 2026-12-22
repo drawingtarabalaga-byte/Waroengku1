@@ -5,6 +5,7 @@ import com.example.data.local.ProductEntity
 import com.example.data.local.WaroengkuDao
 import com.example.data.local.WarungProfileEntity
 import com.example.data.model.CartItem
+import com.example.data.model.PriceUnit
 import com.example.data.model.Product
 import com.example.data.model.WarungProfile
 import kotlinx.coroutines.flow.Flow
@@ -26,7 +27,7 @@ class WaroengkuRepository(private val dao: WaroengkuDao) {
     fun observeCart(): Flow<List<CartItem>> =
         dao.observeCart().map { list ->
             list.map { it.toDomain() }
-                .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.productName })
+                .sortedWith(compareBy({ it.productName.lowercase(Locale.ROOT) }, { it.unit.ordinal }))
         }
 
     suspend fun saveProfile(
@@ -53,33 +54,60 @@ class WaroengkuRepository(private val dao: WaroengkuDao) {
         )
     }
 
-    suspend fun addProduct(name: String, price: Long): Result<Unit> = runCatching {
+    suspend fun addProduct(
+        name: String,
+        pricePcs: Long?,
+        priceRenceng: Long?,
+        priceDus: Long?
+    ): Result<Unit> = runCatching {
         val now = System.currentTimeMillis()
         val cleanName = name.trim()
         require(cleanName.length in 1..100) { "Product name must be 1–100 chars" }
-        require(price in 0L..1_000_000_000L) { "Price out of bounds" }
+        val primaryPrice = pricePcs ?: priceRenceng ?: priceDus
+            ?: error("At least one price is required")
+        require(pricePcs == null || pricePcs in 0L..1_000_000_000L)
+        require(priceRenceng == null || priceRenceng in 0L..1_000_000_000L)
+        require(priceDus == null || priceDus in 0L..1_000_000_000L)
+
         dao.upsertProduct(
             ProductEntity(
                 id = UUID.randomUUID().toString(),
                 name = cleanName,
                 nameLower = cleanName.lowercase(Locale.ROOT),
-                price = price,
+                price = primaryPrice,
+                pricePcs = pricePcs,
+                priceRenceng = priceRenceng,
+                priceDus = priceDus,
                 createdAtMillis = now,
                 updatedAtMillis = now
             )
         )
     }
 
-    suspend fun updateProduct(productId: String, name: String, price: Long): Result<Unit> = runCatching {
+    suspend fun updateProduct(
+        productId: String,
+        name: String,
+        pricePcs: Long?,
+        priceRenceng: Long?,
+        priceDus: Long?
+    ): Result<Unit> = runCatching {
         val cleanName = name.trim()
         require(productId.isNotBlank()) { "Product ID must not be blank" }
         require(cleanName.length in 1..100) { "Product name must be 1–100 chars" }
-        require(price in 0L..1_000_000_000L) { "Price out of bounds" }
+        val primaryPrice = pricePcs ?: priceRenceng ?: priceDus
+            ?: error("At least one price is required")
+        require(pricePcs == null || pricePcs in 0L..1_000_000_000L)
+        require(priceRenceng == null || priceRenceng in 0L..1_000_000_000L)
+        require(priceDus == null || priceDus in 0L..1_000_000_000L)
+
         dao.updateProduct(
             id = productId,
             name = cleanName,
             nameLower = cleanName.lowercase(Locale.ROOT),
-            price = price,
+            price = primaryPrice,
+            pricePcs = pricePcs,
+            priceRenceng = priceRenceng,
+            priceDus = priceDus,
             updatedAt = System.currentTimeMillis()
         )
     }
@@ -88,17 +116,25 @@ class WaroengkuRepository(private val dao: WaroengkuDao) {
         dao.deleteProduct(productId)
     }
 
-    suspend fun addOrIncrementCartItem(product: Product, addedQuantity: Long): Result<Unit> = runCatching {
+    suspend fun addOrIncrementCartItem(
+        product: Product,
+        unit: PriceUnit,
+        unitPrice: Long,
+        addedQuantity: Long
+    ): Result<Unit> = runCatching {
         val now = System.currentTimeMillis()
         require(product.id.isNotBlank()) { "Product ID must not be blank" }
         require(addedQuantity in 1L..999_999L) { "Quantity out of bounds" }
-        val existing = dao.getCartItemById(product.id)
+        val safePrice = unitPrice.coerceIn(0L, 1_000_000_000L)
+        val cartKey = "${product.id}_${unit.code}"
+        val existing = dao.getCartItemById(cartKey)
         if (existing != null) {
             val newQty = (existing.quantity + addedQuantity).coerceIn(1L, 999_999L)
             dao.upsertCartItem(
                 existing.copy(
                     productName = product.name.trim().take(100),
-                    unitPrice = product.price.coerceIn(0L, 1_000_000_000L),
+                    unit = unit.code,
+                    unitPrice = safePrice,
                     quantity = newQty,
                     updatedAtMillis = now
                 )
@@ -106,10 +142,11 @@ class WaroengkuRepository(private val dao: WaroengkuDao) {
         } else {
             dao.upsertCartItem(
                 CartItemEntity(
-                    id = product.id,
+                    id = cartKey,
                     productId = product.id,
                     productName = product.name.trim().take(100),
-                    unitPrice = product.price.coerceIn(0L, 1_000_000_000L),
+                    unit = unit.code,
+                    unitPrice = safePrice,
                     quantity = addedQuantity,
                     checked = false,
                     createdAtMillis = now,

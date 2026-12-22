@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.i18n.AppStrings
+import com.example.data.i18n.labelForUnit
 import com.example.data.model.AppLanguage
 import com.example.data.model.CartItem
 import com.example.data.model.WarungProfile
@@ -308,7 +309,7 @@ fun CartScreen(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = sheetItem.productName,
+                    text = "${sheetItem.productName} (${strings.labelForUnit(sheetItem.unit)})",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -459,17 +460,38 @@ private fun CartItemCard(
                         tint = if (item.checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                         modifier = Modifier.size(26.dp)
                     )
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = item.productName,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textDecoration = if (item.checked) TextDecoration.LineThrough else TextDecoration.None,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer
+                            ) {
+                                Text(
+                                    text = strings.labelForUnit(item.unit),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                         Text(
-                            text = item.productName,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textDecoration = if (item.checked) TextDecoration.LineThrough else TextDecoration.None,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = if (isHolding) strings.holdingLabel else "${formatRupiah(item.unitPrice)} / pcs",
+                            text = if (isHolding) strings.holdingLabel else "${formatRupiah(item.unitPrice)} / ${strings.labelForUnit(item.unit)}",
                             style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMono),
                             color = if (isHolding) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
                         )

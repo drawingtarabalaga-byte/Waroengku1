@@ -54,21 +54,21 @@ object ReceiptShareUtil {
         sb.appendLine(divider)
 
         var grandTotal = 0L
-        var totalPcs = 0L
+        var totalUnits = 0L
         items.forEachIndexed { idx, item ->
             val mark = if (item.checked) "✓ " else ""
-            totalPcs += item.quantity
+            totalUnits += item.quantity
             if (priceMode == SharePriceMode.WITH_PRICES) {
                 grandTotal += item.subtotal
                 sb.appendLine("${idx + 1}. $mark${item.productName}")
-                sb.appendLine("   ${item.quantity} × ${formatRupiah(item.unitPrice)} = ${formatRupiah(item.subtotal)}")
+                sb.appendLine("   ${item.quantity} ${item.unit.code} × ${formatRupiah(item.unitPrice)} = ${formatRupiah(item.subtotal)}")
             } else {
-                sb.appendLine("${idx + 1}. $mark${item.productName}  (${item.quantity} pcs)")
+                sb.appendLine("${idx + 1}. $mark${item.productName}  (${item.quantity} ${item.unit.code})")
             }
         }
 
         sb.appendLine(divider)
-        sb.appendLine("${strings.receiptItemsCount}: ${items.size} (${totalPcs} pcs)")
+        sb.appendLine("${strings.receiptItemsCount}: ${items.size} (${totalUnits} unit)")
         if (priceMode == SharePriceMode.WITH_PRICES) {
             sb.appendLine("${strings.receiptTotalLabel}: ${formatRupiah(grandTotal)}")
         }
@@ -235,20 +235,20 @@ object ReceiptShareUtil {
         y += 40f
 
         var total = 0L
-        var totalPcs = 0L
+        var totalUnits = 0L
         items.forEachIndexed { idx, item ->
-            totalPcs += item.quantity
+            totalUnits += item.quantity
             val mark = if (item.checked) "✓ " else ""
             val name = "${idx + 1}. $mark${item.productName}".take(34)
             canvas.drawText(name, pad, y, boldBodyPaint)
             if (priceMode == SharePriceMode.WITH_PRICES) {
                 total += item.subtotal
                 y += 32f
-                canvas.drawText("${item.quantity} × ${formatRupiah(item.unitPrice)}", pad + 26f, y, monoPaint)
+                canvas.drawText("${item.quantity} ${item.unit.code} × ${formatRupiah(item.unitPrice)}", pad + 26f, y, monoPaint)
                 canvas.drawText(formatRupiah(item.subtotal), width - pad, y, monoRightPaint)
                 y += 46f
             } else {
-                canvas.drawText("${item.quantity} pcs", width - pad, y, monoRightPaint)
+                canvas.drawText("${item.quantity} ${item.unit.code}", width - pad, y, monoRightPaint)
                 y += 52f
             }
         }
@@ -257,7 +257,7 @@ object ReceiptShareUtil {
         y += lineHeight
 
         canvas.drawText(strings.receiptItemsCount, pad, y, bodyPaint)
-        canvas.drawText("${items.size} (${totalPcs} pcs)", width - pad, y, monoRightPaint)
+        canvas.drawText("${items.size} (${totalUnits} unit)", width - pad, y, monoRightPaint)
         y += 44f
 
         if (priceMode == SharePriceMode.WITH_PRICES) {
@@ -373,19 +373,19 @@ object ReceiptShareUtil {
         y += 22f
 
         var total = 0L
-        var totalPcs = 0L
+        var totalUnits = 0L
         items.forEachIndexed { idx, item ->
-            totalPcs += item.quantity
+            totalUnits += item.quantity
             val mark = if (item.checked) "✓ " else ""
             canvas.drawText("${idx + 1}. $mark${item.productName}".take(34), pad, y, bodyBold)
             if (priceMode == SharePriceMode.WITH_PRICES) {
                 total += item.subtotal
                 y += 16f
-                canvas.drawText("${item.quantity} × ${formatRupiah(item.unitPrice)}", pad + 14f, y, monoPaint)
+                canvas.drawText("${item.quantity} ${item.unit.code} × ${formatRupiah(item.unitPrice)}", pad + 14f, y, monoPaint)
                 canvas.drawText(formatRupiah(item.subtotal), pageWidth - pad, y, monoRight)
                 y += 26f
             } else {
-                canvas.drawText("${item.quantity} pcs", pageWidth - pad, y, monoRight)
+                canvas.drawText("${item.quantity} ${item.unit.code}", pageWidth - pad, y, monoRight)
                 y += 26f
             }
         }
@@ -393,7 +393,7 @@ object ReceiptShareUtil {
         canvas.drawLine(pad, y - 6f, pageWidth - pad, y - 6f, linePaint)
         y += 18f
         canvas.drawText(strings.receiptItemsCount, pad, y, monoPaint)
-        canvas.drawText("${items.size} (${totalPcs} pcs)", pageWidth - pad, y, monoRight)
+        canvas.drawText("${items.size} (${totalUnits} unit)", pageWidth - pad, y, monoRight)
         y += 22f
         if (priceMode == SharePriceMode.WITH_PRICES) {
             val totalPaint = Paint(bodyBold).apply {

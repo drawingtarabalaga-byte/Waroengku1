@@ -3,6 +3,7 @@ package com.example.data.local
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.example.data.model.CartItem
+import com.example.data.model.PriceUnit
 import com.example.data.model.Product
 import com.example.data.model.WarungProfile
 
@@ -31,6 +32,9 @@ data class ProductEntity(
     val name: String,
     val nameLower: String,
     val price: Long,
+    val pricePcs: Long? = null,
+    val priceRenceng: Long? = null,
+    val priceDus: Long? = null,
     val createdAtMillis: Long,
     val updatedAtMillis: Long
 ) {
@@ -39,6 +43,9 @@ data class ProductEntity(
         name = name,
         nameLower = nameLower,
         price = price,
+        pricePcs = pricePcs,
+        priceRenceng = priceRenceng,
+        priceDus = priceDus,
         createdAtMillis = createdAtMillis,
         updatedAtMillis = updatedAtMillis
     )
@@ -49,6 +56,7 @@ data class CartItemEntity(
     @PrimaryKey val id: String,
     val productId: String,
     val productName: String,
+    val unit: String = PriceUnit.PCS.code,
     val unitPrice: Long,
     val quantity: Long,
     val checked: Boolean,
@@ -59,6 +67,7 @@ data class CartItemEntity(
         id = id,
         productId = productId,
         productName = productName,
+        unit = PriceUnit.fromCode(unit),
         unitPrice = unitPrice,
         quantity = quantity,
         checked = checked,

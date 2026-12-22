@@ -10,23 +10,29 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddShoppingCart
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
@@ -38,6 +44,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,6 +73,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.i18n.AppStrings
+import com.example.data.i18n.labelForUnit
+import com.example.data.model.PriceUnit
 import com.example.data.model.Product
 import com.example.ui.components.EmptyStateIllustratedCard
 import com.example.ui.components.QuantityStepper
@@ -73,7 +83,7 @@ import com.example.ui.theme.JetBrainsMono
 import com.example.util.formatRupiah
 import com.example.util.sanitizeDigitsOnly
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CatalogScreen(
     strings: AppStrings,
@@ -81,14 +91,22 @@ fun CatalogScreen(
     filteredProducts: List<Product>,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
-    onAddToCart: (Product, Long) -> Unit,
-    onUpdateProduct: (productId: String, name: String, price: Long, onSuccess: () -> Unit) -> Unit,
+    onAddToCart: (Product, PriceUnit, Long, Long) -> Unit,
+    onUpdateProduct: (
+        productId: String,
+        name: String,
+        pricePcs: Long?,
+        priceRenceng: Long?,
+        priceDus: Long?,
+        onSuccess: () -> Unit
+    ) -> Unit,
     onDeleteProduct: (productId: String) -> Unit,
     onNavigateToCreate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var expandedProductId by remember { mutableStateOf<String?>(null) }
     val draftQtyMap = remember { mutableStateMapOf<String, String>() }
+    val selectedUnitMap = remember { mutableStateMapOf<String, PriceUnit>() }
 
     var actionSheetProduct by remember { mutableStateOf<Product?>(null) }
     var editingProduct by remember { mutableStateOf<Product?>(null) }
@@ -255,9 +273,21 @@ fun CatalogScreen(
                             val isExpanded = expandedProductId == product.id
                             val qtyText = draftQtyMap[product.id] ?: "1"
                             val qtyLong = qtyText.toLongOrNull() ?: 1L
+                            val availableOptions = remember(product) { product.availablePriceOptions() }
+                            val fallbackUnit = availableOptions.firstOrNull()?.first ?: PriceUnit.PCS
+                            val currentUnit = selectedUnitMap[product.id]
+                                ?.takeIf { saved -> availableOptions.any { it.first == saved } }
+                                ?: fallbackUnit
+                            val currentUnitPrice = availableOptions
+                                .firstOrNull { it.first == currentUnit }
+                                ?.second
+                                ?: product.price
 
                             CatalogProductCard(
                                 product = product,
+                                priceOptions = availableOptions,
+                                selectedUnit = currentUnit,
+                                selectedUnitPrice = currentUnitPrice,
                                 isExpanded = isExpanded,
                                 quantityText = qtyText,
                                 strings = strings,
@@ -269,8 +299,14 @@ fun CatalogScreen(
                                         if (draftQtyMap[product.id].isNullOrBlank()) {
                                             draftQtyMap[product.id] = "1"
                                         }
+                                        if (selectedUnitMap[product.id] == null ||
+                                            availableOptions.none { it.first == selectedUnitMap[product.id] }
+                                        ) {
+                                            selectedUnitMap[product.id] = fallbackUnit
+                                        }
                                     }
                                 },
+                                onSelectUnit = { unit -> selectedUnitMap[product.id] = unit },
                                 onTwoSecondHold = { actionSheetProduct = product },
                                 onQuantityTextChange = { draftQtyMap[product.id] = it },
                                 onIncrement = {
@@ -283,7 +319,7 @@ fun CatalogScreen(
                                 },
                                 onAddToCart = {
                                     val safeQty = (qtyText.toLongOrNull() ?: 1L).coerceIn(1L, 999_999L)
-                                    onAddToCart(product, safeQty)
+                                    onAddToCart(product, currentUnit, currentUnitPrice, safeQty)
                                     draftQtyMap[product.id] = "1"
                                     expandedProductId = null
                                 }
@@ -300,6 +336,7 @@ fun CatalogScreen(
     // 2-Second Hold Options Sheet (Edit / Delete)
     val sheetProduct = actionSheetProduct
     if (sheetProduct != null) {
+        val sheetPrices = remember(sheetProduct) { sheetProduct.availablePriceOptions() }
         ModalBottomSheet(
             onDismissRequest = { actionSheetProduct = null },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -316,11 +353,27 @@ fun CatalogScreen(
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Text(
-                    text = formatRupiah(sheetProduct.price),
-                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMono),
-                    color = MaterialTheme.colorScheme.primary
-                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    sheetPrices.forEach { (unit, price) ->
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                        ) {
+                            Text(
+                                text = "${strings.labelForUnit(unit)}: ${formatRupiah(price)}",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = JetBrainsMono,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Surface(
@@ -392,8 +445,8 @@ fun CatalogScreen(
             product = productToEdit,
             strings = strings,
             onDismiss = { editingProduct = null },
-            onSave = { newName, newPrice ->
-                onUpdateProduct(productToEdit.id, newName, newPrice) {
+            onSave = { newName, newPcs, newRenceng, newDus ->
+                onUpdateProduct(productToEdit.id, newName, newPcs, newRenceng, newDus) {
                     editingProduct = null
                 }
             }
@@ -431,13 +484,18 @@ fun CatalogScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CatalogProductCard(
     product: Product,
+    priceOptions: List<Pair<PriceUnit, Long>>,
+    selectedUnit: PriceUnit,
+    selectedUnitPrice: Long,
     isExpanded: Boolean,
     quantityText: String,
     strings: AppStrings,
     onToggleExpand: () -> Unit,
+    onSelectUnit: (PriceUnit) -> Unit,
     onTwoSecondHold: () -> Unit,
     onQuantityTextChange: (String) -> Unit,
     onIncrement: () -> Unit,
@@ -461,7 +519,7 @@ private fun CatalogProductCard(
         Column(modifier = Modifier.fillMaxWidth()) {
             TwoSecondHoldContainer(
                 key = product.id,
-                clickLabel = strings.quantityLabel,
+                clickLabel = strings.selectPriceUnitLabel,
                 longClickLabel = "${strings.actionEdit} / ${strings.actionDelete}",
                 onClick = onToggleExpand,
                 onTwoSecondHold = onTwoSecondHold,
@@ -478,7 +536,10 @@ private fun CatalogProductCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         Text(
                             text = product.name,
                             style = MaterialTheme.typography.titleMedium,
@@ -486,16 +547,40 @@ private fun CatalogProductCard(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = if (isHolding) strings.holdingLabel else formatRupiah(product.price),
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontFamily = JetBrainsMono,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = if (isHolding) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
-                        )
+                        if (isHolding) {
+                            Text(
+                                text = strings.holdingLabel,
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = JetBrainsMono,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                        } else {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                priceOptions.forEach { (unit, unitPrice) ->
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                                    ) {
+                                        Text(
+                                            text = "${strings.labelForUnit(unit)}: ${formatRupiah(unitPrice)}",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = JetBrainsMono,
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
                     Icon(
                         imageVector = if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                         contentDescription = null,
@@ -517,6 +602,54 @@ private fun CatalogProductCard(
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = strings.selectPriceUnitLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            priceOptions.forEach { (unit, unitPrice) ->
+                                val isSelected = unit == selectedUnit
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = { onSelectUnit(unit) },
+                                    leadingIcon = if (isSelected) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Check,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                    label = {
+                                        Text(
+                                            text = "${strings.labelForUnit(unit)} • ${formatRupiah(unitPrice)}",
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontFamily = JetBrainsMono,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                            )
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
+                                    ),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("unit_chip_${product.id}_${unit.code}")
+                                )
+                            }
+                        }
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -524,12 +657,12 @@ private fun CatalogProductCard(
                     ) {
                         Column {
                             Text(
-                                text = strings.quantityLabel,
+                                text = "${strings.quantityLabel} (${strings.labelForUnit(selectedUnit)})",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "${strings.subtotalLabel}: ${formatRupiah(product.price * qtyVal)}",
+                                text = "${strings.subtotalLabel}: ${formatRupiah(selectedUnitPrice * qtyVal)}",
                                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMono),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -564,7 +697,7 @@ private fun CatalogProductCard(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = strings.btnAddToCart,
+                            text = "${strings.btnAddToCart} (${strings.labelForUnit(selectedUnit)})",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold
                         )
@@ -580,17 +713,28 @@ private fun EditProductDialog(
     product: Product,
     strings: AppStrings,
     onDismiss: () -> Unit,
-    onSave: (String, Long) -> Unit
+    onSave: (String, Long?, Long?, Long?) -> Unit
 ) {
     var name by remember(product.id) { mutableStateOf(product.name) }
-    var priceRaw by remember(product.id) { mutableStateOf(product.price.toString()) }
+    var pricePcsRaw by remember(product.id) {
+        mutableStateOf(product.pricePcs?.toString() ?: "")
+    }
+    var priceRencengRaw by remember(product.id) {
+        mutableStateOf(product.priceRenceng?.toString() ?: "")
+    }
+    var priceDusRaw by remember(product.id) {
+        mutableStateOf(product.priceDus?.toString() ?: "")
+    }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(strings.editProductTitle) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = {
@@ -604,20 +748,58 @@ private fun EditProductDialog(
                         .fillMaxWidth()
                         .testTag("edit_product_name_input")
                 )
+                Text(
+                    text = strings.pricesHint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 OutlinedTextField(
-                    value = priceRaw,
+                    value = pricePcsRaw,
                     onValueChange = {
-                        priceRaw = sanitizeDigitsOnly(it).take(10)
+                        pricePcsRaw = sanitizeDigitsOnly(it).take(10)
                         errorMsg = null
                     },
-                    label = { Text(strings.labelProductPrice) },
+                    label = { Text(strings.labelPricePcs) },
+                    placeholder = { Text(strings.optionalHint) },
                     prefix = { Text("Rp ") },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = JetBrainsMono),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("edit_product_price_input")
+                        .testTag("edit_product_price_pcs_input")
+                )
+                OutlinedTextField(
+                    value = priceRencengRaw,
+                    onValueChange = {
+                        priceRencengRaw = sanitizeDigitsOnly(it).take(10)
+                        errorMsg = null
+                    },
+                    label = { Text(strings.labelPriceRenceng) },
+                    placeholder = { Text(strings.optionalHint) },
+                    prefix = { Text("Rp ") },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = JetBrainsMono),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("edit_product_price_renceng_input")
+                )
+                OutlinedTextField(
+                    value = priceDusRaw,
+                    onValueChange = {
+                        priceDusRaw = sanitizeDigitsOnly(it).take(10)
+                        errorMsg = null
+                    },
+                    label = { Text(strings.labelPriceDus) },
+                    placeholder = { Text(strings.optionalHint) },
+                    prefix = { Text("Rp ") },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = JetBrainsMono),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("edit_product_price_dus_input")
                 )
                 if (errorMsg != null) {
                     Text(
@@ -632,11 +814,27 @@ private fun EditProductDialog(
             Button(
                 onClick = {
                     val cleanName = name.trim()
-                    val priceVal = priceRaw.toLongOrNull()
+                    val pcsVal = if (pricePcsRaw.isBlank()) null else pricePcsRaw.toLongOrNull()
+                    val rencengVal = if (priceRencengRaw.isBlank()) null else priceRencengRaw.toLongOrNull()
+                    val dusVal = if (priceDusRaw.isBlank()) null else priceDusRaw.toLongOrNull()
+
+                    val validPcs = pcsVal != null && pcsVal in 0L..1_000_000_000L
+                    val validRenceng = rencengVal != null && rencengVal in 0L..1_000_000_000L
+                    val validDus = dusVal != null && dusVal in 0L..1_000_000_000L
+                    val invalidFilled = (pricePcsRaw.isNotBlank() && !validPcs) ||
+                        (priceRencengRaw.isNotBlank() && !validRenceng) ||
+                        (priceDusRaw.isNotBlank() && !validDus)
+
                     when {
                         cleanName.isEmpty() -> errorMsg = strings.errProductName
-                        priceVal == null || priceVal !in 0L..1_000_000_000L -> errorMsg = strings.errProductPrice
-                        else -> onSave(cleanName, priceVal)
+                        invalidFilled -> errorMsg = strings.errProductPrice
+                        !validPcs && !validRenceng && !validDus -> errorMsg = strings.errAtLeastOnePrice
+                        else -> onSave(
+                            cleanName,
+                            if (validPcs) pcsVal else null,
+                            if (validRenceng) rencengVal else null,
+                            if (validDus) dusVal else null
+                        )
                     }
                 },
                 modifier = Modifier.testTag("edit_product_save_button")

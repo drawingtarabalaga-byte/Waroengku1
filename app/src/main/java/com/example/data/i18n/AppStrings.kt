@@ -1,6 +1,7 @@
 package com.example.data.i18n
 
 import com.example.data.model.AppLanguage
+import com.example.data.model.PriceUnit
 
 data class AppStrings(
     val appName: String,
@@ -37,6 +38,16 @@ data class AppStrings(
     val placeholderProductName: String,
     val labelProductPrice: String,
     val placeholderProductPrice: String,
+    val labelPricePcs: String,
+    val labelPriceRenceng: String,
+    val labelPriceDus: String,
+    val unitPcs: String,
+    val unitRenceng: String,
+    val unitDus: String,
+    val optionalHint: String,
+    val pricesHint: String,
+    val selectPriceUnitLabel: String,
+    val errAtLeastOnePrice: String,
     val btnSaveProduct: String,
     val recentProductsTitle: String,
     val totalCatalogLabel: String,
@@ -146,6 +157,12 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
     AppLanguage.MS -> MalayStrings
 }
 
+fun AppStrings.labelForUnit(unit: PriceUnit): String = when (unit) {
+    PriceUnit.PCS -> unitPcs
+    PriceUnit.RENCENG -> unitRenceng
+    PriceUnit.DUS -> unitDus
+}
+
 private val IndonesianStrings = AppStrings(
     appName = "Waroengku",
     authSubtitle = "Catat barang, susun harga otomatis, hitung keranjang, dan bagikan nota warung lebih cepat.",
@@ -178,6 +195,16 @@ private val IndonesianStrings = AppStrings(
     placeholderProductName = "Contoh: Beras Ramos 5kg",
     labelProductPrice = "Harga Satuan (Rp)",
     placeholderProductPrice = "Contoh: 75000",
+    labelPricePcs = "Harga per pcs",
+    labelPriceRenceng = "Harga per renceng",
+    labelPriceDus = "Harga per dus",
+    unitPcs = "pcs",
+    unitRenceng = "renceng",
+    unitDus = "dus",
+    optionalHint = "Opsional",
+    pricesHint = "Isi minimal satu pilihan harga (pcs, renceng, atau dus).",
+    selectPriceUnitLabel = "Pilih Harga / Satuan",
+    errAtLeastOnePrice = "Isi minimal satu harga yang valid (pcs, renceng, atau dus).",
     btnSaveProduct = "Simpan ke Daftar Barang",
     recentProductsTitle = "Baru Ditambahkan",
     totalCatalogLabel = "Total Produk Terdaftar",
@@ -210,7 +237,7 @@ private val IndonesianStrings = AppStrings(
     holdingLabel = "Tahan...",
     cartHeader = "Keranjang Belanja",
     totalLabel = "Total Keseluruhan",
-    itemsCountFormat = "%d jenis • %d pcs",
+    itemsCountFormat = "%d item • %d unit",
     checkedProgressFormat = "%d/%d ditandai",
     holdTipCart = "Ketuk untuk tandai 1/1 • Tahan 2 detik untuk Tandai Semua / Hapus",
     emptyCartTitle = "Keranjang Masih Kosong",
@@ -306,6 +333,16 @@ private val EnglishStrings = AppStrings(
     placeholderProductName = "e.g. Rice 5kg",
     labelProductPrice = "Unit Price (Rp)",
     placeholderProductPrice = "e.g. 75000",
+    labelPricePcs = "Price per pcs",
+    labelPriceRenceng = "Price per pack (renceng)",
+    labelPriceDus = "Price per box (dus)",
+    unitPcs = "pcs",
+    unitRenceng = "renceng",
+    unitDus = "dus",
+    optionalHint = "Optional",
+    pricesHint = "Fill in at least one price (pcs, renceng, or dus).",
+    selectPriceUnitLabel = "Select Price / Unit",
+    errAtLeastOnePrice = "Enter at least one valid price (pcs, renceng, or dus).",
     btnSaveProduct = "Save to Catalog",
     recentProductsTitle = "Recently Added",
     totalCatalogLabel = "Registered Products",
@@ -338,7 +375,7 @@ private val EnglishStrings = AppStrings(
     holdingLabel = "Hold...",
     cartHeader = "Shopping Cart",
     totalLabel = "Grand Total",
-    itemsCountFormat = "%d types • %d pcs",
+    itemsCountFormat = "%d items • %d units",
     checkedProgressFormat = "%d/%d checked",
     holdTipCart = "Tap to check 1 by 1 • Hold 2s to Mark All / Remove",
     emptyCartTitle = "Your Cart Is Empty",
@@ -419,6 +456,12 @@ private val JavaneseStrings = IndonesianStrings.copy(
     createSubtitle = "Tambahna produk sak-akehe. Barang otomatis urut abjad ing Daftar Barang.",
     labelProductName = "Jeneng Barang",
     labelProductPrice = "Rega Satuan (Rp)",
+    labelPricePcs = "Rega per pcs",
+    labelPriceRenceng = "Rega per renceng",
+    labelPriceDus = "Rega per dus",
+    pricesHint = "Isi paling ora siji pilihan rega (pcs, renceng, utawa dus).",
+    selectPriceUnitLabel = "Pilih Rega / Satuan",
+    errAtLeastOnePrice = "Isi paling ora siji rega sing bener (pcs, renceng, utawa dus).",
     btnSaveProduct = "Simpen menyang Daftar",
     catalogHeader = "Daftar Barang",
     searchPlaceholder = "Goleki jeneng barang...",
@@ -465,6 +508,12 @@ private val SundaneseStrings = IndonesianStrings.copy(
     createSubtitle = "Tambahkeun produk saloba-lobana. Barang otomatis urut abjad di Daftar Barang.",
     labelProductName = "Ngaran Barang",
     labelProductPrice = "Harga Satuan (Rp)",
+    labelPricePcs = "Harga per pcs",
+    labelPriceRenceng = "Harga per renceng",
+    labelPriceDus = "Harga per dus",
+    pricesHint = "Eusian minimal hiji pilihan harga (pcs, renceng, atawa dus).",
+    selectPriceUnitLabel = "Pilih Harga / Satuan",
+    errAtLeastOnePrice = "Eusian minimal hiji harga anu bener (pcs, renceng, atawa dus).",
     btnSaveProduct = "Simpen ka Daftar",
     catalogHeader = "Daftar Barang",
     searchPlaceholder = "Teangan ngaran barang...",
@@ -511,6 +560,13 @@ private val MalayStrings = IndonesianStrings.copy(
     createSubtitle = "Tambah seberapa banyak produk. Barang automatik disusun mengikut abjad.",
     labelProductName = "Nama Barang",
     labelProductPrice = "Harga Seunit (Rp)",
+    labelPricePcs = "Harga per pcs",
+    labelPriceRenceng = "Harga per renceng",
+    labelPriceDus = "Harga per kotak (dus)",
+    optionalHint = "Pilihan",
+    pricesHint = "Isi sekurang-kurangnya satu harga (pcs, renceng, atau dus).",
+    selectPriceUnitLabel = "Pilih Harga / Unit",
+    errAtLeastOnePrice = "Masukkan sekurang-kurangnya satu harga yang sah (pcs, renceng, atau dus).",
     btnSaveProduct = "Simpan ke Senarai",
     catalogHeader = "Senarai Barang",
     searchPlaceholder = "Cari nama barang...",

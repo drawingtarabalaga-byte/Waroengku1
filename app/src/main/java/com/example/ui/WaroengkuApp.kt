@@ -60,6 +60,7 @@ import com.example.data.local.WaroengkuDatabase
 import com.example.data.model.AppLanguage
 import com.example.data.model.AppTab
 import com.example.data.model.CartItem
+import com.example.data.model.PriceUnit
 import com.example.data.model.Product
 import com.example.data.model.UiState
 import com.example.data.model.WarungProfile
@@ -178,17 +179,17 @@ fun WaroengkuApp() {
                         isSaving = isSaving,
                         snackbarHostState = snackbarHostState,
                         onSearchQueryChange = viewModel::setSearchQuery,
-                        onAddProduct = { name, price, onSuccess ->
-                            viewModel.addProduct(name, price, strings.msgProductAdded, onSuccess)
+                        onAddProduct = { name, pricePcs, priceRenceng, priceDus, onSuccess ->
+                            viewModel.addProduct(name, pricePcs, priceRenceng, priceDus, strings.msgProductAdded, onSuccess)
                         },
-                        onUpdateProduct = { id, name, price, onSuccess ->
-                            viewModel.updateProduct(id, name, price, strings.msgProductUpdated, onSuccess)
+                        onUpdateProduct = { id, name, pricePcs, priceRenceng, priceDus, onSuccess ->
+                            viewModel.updateProduct(id, name, pricePcs, priceRenceng, priceDus, strings.msgProductUpdated, onSuccess)
                         },
                         onDeleteProduct = { id ->
                             viewModel.deleteProduct(id, strings.msgProductDeleted)
                         },
-                        onAddToCart = { product, qty ->
-                            viewModel.addToCart(product, qty, strings.msgAddedToCart)
+                        onAddToCart = { product, unit, unitPrice, qty ->
+                            viewModel.addToCart(product, unit, unitPrice, qty, strings.msgAddedToCart)
                         },
                         onUpdateCartQty = viewModel::updateCartQuantity,
                         onToggleCartChecked = viewModel::toggleCartChecked,
@@ -260,10 +261,10 @@ private fun MainWaroengkuScaffold(
     isSaving: Boolean,
     snackbarHostState: SnackbarHostState,
     onSearchQueryChange: (String) -> Unit,
-    onAddProduct: (String, Long, () -> Unit) -> Unit,
-    onUpdateProduct: (String, String, Long, () -> Unit) -> Unit,
+    onAddProduct: (String, Long?, Long?, Long?, () -> Unit) -> Unit,
+    onUpdateProduct: (String, String, Long?, Long?, Long?, () -> Unit) -> Unit,
     onDeleteProduct: (String) -> Unit,
-    onAddToCart: (Product, Long) -> Unit,
+    onAddToCart: (Product, PriceUnit, Long, Long) -> Unit,
     onUpdateCartQty: (String, Long) -> Unit,
     onToggleCartChecked: (CartItem) -> Unit,
     onMarkAllCart: (Boolean) -> Unit,
