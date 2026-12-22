@@ -13,7 +13,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ProductEntity::class,
         CartItemEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class WaroengkuDatabase : RoomDatabase() {
@@ -33,6 +33,19 @@ abstract class WaroengkuDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE products ADD COLUMN priceLiterQuarter INTEGER")
+                db.execSQL("ALTER TABLE products ADD COLUMN priceLiterHalf INTEGER")
+                db.execSQL("ALTER TABLE products ADD COLUMN priceLiterThreeQuarter INTEGER")
+                db.execSQL("ALTER TABLE products ADD COLUMN priceLiterOne INTEGER")
+                db.execSQL("ALTER TABLE products ADD COLUMN priceKgQuarter INTEGER")
+                db.execSQL("ALTER TABLE products ADD COLUMN priceKgHalf INTEGER")
+                db.execSQL("ALTER TABLE products ADD COLUMN priceKgThreeQuarter INTEGER")
+                db.execSQL("ALTER TABLE products ADD COLUMN priceKgOne INTEGER")
+            }
+        }
+
         fun getInstance(context: Context): WaroengkuDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -40,7 +53,7 @@ abstract class WaroengkuDatabase : RoomDatabase() {
                     WaroengkuDatabase::class.java,
                     "waroengku.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }

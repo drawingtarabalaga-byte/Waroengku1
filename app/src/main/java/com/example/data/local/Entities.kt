@@ -35,6 +35,14 @@ data class ProductEntity(
     val pricePcs: Long? = null,
     val priceRenceng: Long? = null,
     val priceDus: Long? = null,
+    val priceLiterQuarter: Long? = null,
+    val priceLiterHalf: Long? = null,
+    val priceLiterThreeQuarter: Long? = null,
+    val priceLiterOne: Long? = null,
+    val priceKgQuarter: Long? = null,
+    val priceKgHalf: Long? = null,
+    val priceKgThreeQuarter: Long? = null,
+    val priceKgOne: Long? = null,
     val createdAtMillis: Long,
     val updatedAtMillis: Long
 ) {
@@ -46,6 +54,14 @@ data class ProductEntity(
         pricePcs = pricePcs,
         priceRenceng = priceRenceng,
         priceDus = priceDus,
+        priceLiterQuarter = priceLiterQuarter,
+        priceLiterHalf = priceLiterHalf,
+        priceLiterThreeQuarter = priceLiterThreeQuarter,
+        priceLiterOne = priceLiterOne,
+        priceKgQuarter = priceKgQuarter,
+        priceKgHalf = priceKgHalf,
+        priceKgThreeQuarter = priceKgThreeQuarter,
+        priceKgOne = priceKgOne,
         createdAtMillis = createdAtMillis,
         updatedAtMillis = updatedAtMillis
     )

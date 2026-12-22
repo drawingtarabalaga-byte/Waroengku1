@@ -24,12 +24,22 @@ interface WaroengkuDao {
     @Query("SELECT * FROM products ORDER BY nameLower ASC")
     fun observeProducts(): Flow<List<ProductEntity>>
 
+    @Query("SELECT nameLower FROM products")
+    suspend fun getAllProductNamesLower(): List<String>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertProduct(product: ProductEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertProductsIgnore(products: List<ProductEntity>)
 
     @Query(
         "UPDATE products SET name = :name, nameLower = :nameLower, price = :price, " +
             "pricePcs = :pricePcs, priceRenceng = :priceRenceng, priceDus = :priceDus, " +
+            "priceLiterQuarter = :priceLiterQuarter, priceLiterHalf = :priceLiterHalf, " +
+            "priceLiterThreeQuarter = :priceLiterThreeQuarter, priceLiterOne = :priceLiterOne, " +
+            "priceKgQuarter = :priceKgQuarter, priceKgHalf = :priceKgHalf, " +
+            "priceKgThreeQuarter = :priceKgThreeQuarter, priceKgOne = :priceKgOne, " +
             "updatedAtMillis = :updatedAt WHERE id = :id"
     )
     suspend fun updateProduct(
@@ -40,6 +50,14 @@ interface WaroengkuDao {
         pricePcs: Long?,
         priceRenceng: Long?,
         priceDus: Long?,
+        priceLiterQuarter: Long?,
+        priceLiterHalf: Long?,
+        priceLiterThreeQuarter: Long?,
+        priceLiterOne: Long?,
+        priceKgQuarter: Long?,
+        priceKgHalf: Long?,
+        priceKgThreeQuarter: Long?,
+        priceKgOne: Long?,
         updatedAt: Long
     )
 

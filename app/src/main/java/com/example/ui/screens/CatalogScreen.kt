@@ -68,20 +68,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.i18n.AppStrings
 import com.example.data.i18n.labelForUnit
 import com.example.data.model.PriceUnit
+import com.example.data.model.PriceUnitCategory
 import com.example.data.model.Product
+import com.example.data.model.ProductPrices
 import com.example.ui.components.EmptyStateIllustratedCard
+import com.example.ui.components.MultiUnitPriceFieldsSection
+import com.example.ui.components.PriceFormState
 import com.example.ui.components.QuantityStepper
 import com.example.ui.components.TwoSecondHoldContainer
 import com.example.ui.theme.JetBrainsMono
 import com.example.util.formatRupiah
-import com.example.util.sanitizeDigitsOnly
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -95,9 +97,7 @@ fun CatalogScreen(
     onUpdateProduct: (
         productId: String,
         name: String,
-        pricePcs: Long?,
-        priceRenceng: Long?,
-        priceDus: Long?,
+        prices: ProductPrices,
         onSuccess: () -> Unit
     ) -> Unit,
     onDeleteProduct: (productId: String) -> Unit,
@@ -445,8 +445,8 @@ fun CatalogScreen(
             product = productToEdit,
             strings = strings,
             onDismiss = { editingProduct = null },
-            onSave = { newName, newPcs, newRenceng, newDus ->
-                onUpdateProduct(productToEdit.id, newName, newPcs, newRenceng, newDus) {
+            onSave = { newName, newPrices ->
+                onUpdateProduct(productToEdit.id, newName, newPrices) {
                     editingProduct = null
                 }
             }
@@ -503,6 +503,10 @@ private fun CatalogProductCard(
     onAddToCart: () -> Unit
 ) {
     val qtyVal = (quantityText.toLongOrNull() ?: 1L).coerceAtLeast(1L)
+    val groupedByCategory = remember(priceOptions) {
+        priceOptions.groupBy { it.first.category }
+    }
+    val showCategoryHeaders = groupedByCategory.size > 1
 
     Surface(
         modifier = Modifier
@@ -602,50 +606,65 @@ private fun CatalogProductCard(
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = strings.selectPriceUnitLabel,
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            priceOptions.forEach { (unit, unitPrice) ->
-                                val isSelected = unit == selectedUnit
-                                FilterChip(
-                                    selected = isSelected,
-                                    onClick = { onSelectUnit(unit) },
-                                    leadingIcon = if (isSelected) {
-                                        {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Check,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
-                                    } else {
-                                        null
-                                    },
-                                    label = {
-                                        Text(
-                                            text = "${strings.labelForUnit(unit)} • ${formatRupiah(unitPrice)}",
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontFamily = JetBrainsMono,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                            )
+                        groupedByCategory.forEach { (category, categoryOptions) ->
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                if (showCategoryHeaders) {
+                                    Text(
+                                        text = when (category) {
+                                            PriceUnitCategory.UNIT -> strings.labelCategoryUnit
+                                            PriceUnitCategory.LITER -> strings.labelPricePerLiter
+                                            PriceUnitCategory.KG -> strings.labelPricePerKg
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    categoryOptions.forEach { (unit, unitPrice) ->
+                                        val isSelected = unit == selectedUnit
+                                        FilterChip(
+                                            selected = isSelected,
+                                            onClick = { onSelectUnit(unit) },
+                                            leadingIcon = if (isSelected) {
+                                                {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Check,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
+                                            } else {
+                                                null
+                                            },
+                                            label = {
+                                                Text(
+                                                    text = "${strings.labelForUnit(unit)} • ${formatRupiah(unitPrice)}",
+                                                    style = MaterialTheme.typography.labelMedium.copy(
+                                                        fontFamily = JetBrainsMono,
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                                    )
+                                                )
+                                            },
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                                selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
+                                            ),
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("unit_chip_${product.id}_${unit.idKey}")
                                         )
-                                    },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
-                                    ),
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag("unit_chip_${product.id}_${unit.code}")
-                                )
+                                    }
+                                }
                             }
                         }
                     }
@@ -713,18 +732,10 @@ private fun EditProductDialog(
     product: Product,
     strings: AppStrings,
     onDismiss: () -> Unit,
-    onSave: (String, Long?, Long?, Long?) -> Unit
+    onSave: (String, ProductPrices) -> Unit
 ) {
     var name by remember(product.id) { mutableStateOf(product.name) }
-    var pricePcsRaw by remember(product.id) {
-        mutableStateOf(product.pricePcs?.toString() ?: "")
-    }
-    var priceRencengRaw by remember(product.id) {
-        mutableStateOf(product.priceRenceng?.toString() ?: "")
-    }
-    var priceDusRaw by remember(product.id) {
-        mutableStateOf(product.priceDus?.toString() ?: "")
-    }
+    val priceState = remember(product.id) { PriceFormState(product.toPrices()) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
@@ -748,59 +759,15 @@ private fun EditProductDialog(
                         .fillMaxWidth()
                         .testTag("edit_product_name_input")
                 )
-                Text(
-                    text = strings.pricesHint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+
+                MultiUnitPriceFieldsSection(
+                    state = priceState,
+                    strings = strings,
+                    hasError = errorMsg != null,
+                    tagPrefix = "edit",
+                    onAnyChange = { errorMsg = null }
                 )
-                OutlinedTextField(
-                    value = pricePcsRaw,
-                    onValueChange = {
-                        pricePcsRaw = sanitizeDigitsOnly(it).take(10)
-                        errorMsg = null
-                    },
-                    label = { Text(strings.labelPricePcs) },
-                    placeholder = { Text(strings.optionalHint) },
-                    prefix = { Text("Rp ") },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = JetBrainsMono),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("edit_product_price_pcs_input")
-                )
-                OutlinedTextField(
-                    value = priceRencengRaw,
-                    onValueChange = {
-                        priceRencengRaw = sanitizeDigitsOnly(it).take(10)
-                        errorMsg = null
-                    },
-                    label = { Text(strings.labelPriceRenceng) },
-                    placeholder = { Text(strings.optionalHint) },
-                    prefix = { Text("Rp ") },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = JetBrainsMono),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("edit_product_price_renceng_input")
-                )
-                OutlinedTextField(
-                    value = priceDusRaw,
-                    onValueChange = {
-                        priceDusRaw = sanitizeDigitsOnly(it).take(10)
-                        errorMsg = null
-                    },
-                    label = { Text(strings.labelPriceDus) },
-                    placeholder = { Text(strings.optionalHint) },
-                    prefix = { Text("Rp ") },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = JetBrainsMono),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("edit_product_price_dus_input")
-                )
+
                 if (errorMsg != null) {
                     Text(
                         text = errorMsg!!,
@@ -814,27 +781,13 @@ private fun EditProductDialog(
             Button(
                 onClick = {
                     val cleanName = name.trim()
-                    val pcsVal = if (pricePcsRaw.isBlank()) null else pricePcsRaw.toLongOrNull()
-                    val rencengVal = if (priceRencengRaw.isBlank()) null else priceRencengRaw.toLongOrNull()
-                    val dusVal = if (priceDusRaw.isBlank()) null else priceDusRaw.toLongOrNull()
-
-                    val validPcs = pcsVal != null && pcsVal in 0L..1_000_000_000L
-                    val validRenceng = rencengVal != null && rencengVal in 0L..1_000_000_000L
-                    val validDus = dusVal != null && dusVal in 0L..1_000_000_000L
-                    val invalidFilled = (pricePcsRaw.isNotBlank() && !validPcs) ||
-                        (priceRencengRaw.isNotBlank() && !validRenceng) ||
-                        (priceDusRaw.isNotBlank() && !validDus)
-
-                    when {
-                        cleanName.isEmpty() -> errorMsg = strings.errProductName
-                        invalidFilled -> errorMsg = strings.errProductPrice
-                        !validPcs && !validRenceng && !validDus -> errorMsg = strings.errAtLeastOnePrice
-                        else -> onSave(
-                            cleanName,
-                            if (validPcs) pcsVal else null,
-                            if (validRenceng) rencengVal else null,
-                            if (validDus) dusVal else null
-                        )
+                    if (cleanName.isEmpty()) {
+                        errorMsg = strings.errProductName
+                        return@Button
+                    }
+                    when (val result = priceState.parseAndValidate(strings)) {
+                        is PriceFormState.ParseResult.Invalid -> errorMsg = result.errorMessage
+                        is PriceFormState.ParseResult.Valid -> onSave(cleanName, result.prices)
                     }
                 },
                 modifier = Modifier.testTag("edit_product_save_button")

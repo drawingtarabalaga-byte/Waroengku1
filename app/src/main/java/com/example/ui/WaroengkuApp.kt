@@ -62,6 +62,7 @@ import com.example.data.model.AppTab
 import com.example.data.model.CartItem
 import com.example.data.model.PriceUnit
 import com.example.data.model.Product
+import com.example.data.model.ProductPrices
 import com.example.data.model.UiState
 import com.example.data.model.WarungProfile
 import com.example.data.preferences.UserPreferencesStore
@@ -73,6 +74,7 @@ import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.RegistrationScreen
 import com.example.ui.theme.WaroengkuTheme
 import com.example.ui.viewmodel.WaroengkuViewModel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
@@ -105,6 +107,16 @@ fun WaroengkuApp() {
     val isSaving by viewModel.isSaving.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(prefsStore, viewModel) {
+        val alreadySeeded = prefsStore.isDefaultCatalogSeededV1.first()
+        if (!alreadySeeded) {
+            val result = viewModel.seedDefaultCatalogOnce()
+            if (result.isSuccess) {
+                prefsStore.markDefaultCatalogSeededV1()
+            }
+        }
+    }
+
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
@@ -179,11 +191,11 @@ fun WaroengkuApp() {
                         isSaving = isSaving,
                         snackbarHostState = snackbarHostState,
                         onSearchQueryChange = viewModel::setSearchQuery,
-                        onAddProduct = { name, pricePcs, priceRenceng, priceDus, onSuccess ->
-                            viewModel.addProduct(name, pricePcs, priceRenceng, priceDus, strings.msgProductAdded, onSuccess)
+                        onAddProduct = { name, prices, onSuccess ->
+                            viewModel.addProduct(name, prices, strings.msgProductAdded, onSuccess)
                         },
-                        onUpdateProduct = { id, name, pricePcs, priceRenceng, priceDus, onSuccess ->
-                            viewModel.updateProduct(id, name, pricePcs, priceRenceng, priceDus, strings.msgProductUpdated, onSuccess)
+                        onUpdateProduct = { id, name, prices, onSuccess ->
+                            viewModel.updateProduct(id, name, prices, strings.msgProductUpdated, onSuccess)
                         },
                         onDeleteProduct = { id ->
                             viewModel.deleteProduct(id, strings.msgProductDeleted)
@@ -261,8 +273,8 @@ private fun MainWaroengkuScaffold(
     isSaving: Boolean,
     snackbarHostState: SnackbarHostState,
     onSearchQueryChange: (String) -> Unit,
-    onAddProduct: (String, Long?, Long?, Long?, () -> Unit) -> Unit,
-    onUpdateProduct: (String, String, Long?, Long?, Long?, () -> Unit) -> Unit,
+    onAddProduct: (String, ProductPrices, () -> Unit) -> Unit,
+    onUpdateProduct: (String, String, ProductPrices, () -> Unit) -> Unit,
     onDeleteProduct: (String) -> Unit,
     onAddToCart: (Product, PriceUnit, Long, Long) -> Unit,
     onUpdateCartQty: (String, Long) -> Unit,

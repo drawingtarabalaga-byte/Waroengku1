@@ -20,12 +20,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material.icons.rounded.Inventory2
-import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -48,15 +46,16 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.i18n.AppStrings
 import com.example.data.i18n.labelForUnit
 import com.example.data.model.Product
+import com.example.data.model.ProductPrices
+import com.example.ui.components.MultiUnitPriceFieldsSection
+import com.example.ui.components.PriceFormState
 import com.example.ui.theme.JetBrainsMono
 import com.example.util.formatRupiah
-import com.example.util.sanitizeDigitsOnly
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -66,24 +65,16 @@ fun CreateProductScreen(
     isSaving: Boolean,
     onAddProduct: (
         name: String,
-        pricePcs: Long?,
-        priceRenceng: Long?,
-        priceDus: Long?,
+        prices: ProductPrices,
         onSuccess: () -> Unit
     ) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var name by remember { mutableStateOf("") }
-    var pricePcsRaw by remember { mutableStateOf("") }
-    var priceRencengRaw by remember { mutableStateOf("") }
-    var priceDusRaw by remember { mutableStateOf("") }
+    val priceState = remember { PriceFormState() }
     var nameError by remember { mutableStateOf<String?>(null) }
     var priceError by remember { mutableStateOf<String?>(null) }
     val nameFocus = remember { FocusRequester() }
-
-    val parsedPcs = pricePcsRaw.takeIf { it.isNotBlank() }?.toLongOrNull()
-    val parsedRenceng = priceRencengRaw.takeIf { it.isNotBlank() }?.toLongOrNull()
-    val parsedDus = priceDusRaw.takeIf { it.isNotBlank() }?.toLongOrNull()
 
     val recentProducts = remember(products) {
         products.sortedByDescending { it.createdAtMillis }.take(6)
@@ -91,36 +82,21 @@ fun CreateProductScreen(
 
     fun submit() {
         val cleanName = name.trim()
-        val pcsVal = if (pricePcsRaw.isBlank()) null else pricePcsRaw.toLongOrNull()
-        val rencengVal = if (priceRencengRaw.isBlank()) null else priceRencengRaw.toLongOrNull()
-        val dusVal = if (priceDusRaw.isBlank()) null else priceDusRaw.toLongOrNull()
-
-        val validPcs = pcsVal != null && pcsVal in 0L..1_000_000_000L
-        val validRenceng = rencengVal != null && rencengVal in 0L..1_000_000_000L
-        val validDus = dusVal != null && dusVal in 0L..1_000_000_000L
-        val invalidFilled = (pricePcsRaw.isNotBlank() && !validPcs) ||
-            (priceRencengRaw.isNotBlank() && !validRenceng) ||
-            (priceDusRaw.isNotBlank() && !validDus)
-
         nameError = if (cleanName.isEmpty() || cleanName.length > 100) strings.errProductName else null
-        priceError = when {
-            invalidFilled -> strings.errProductPrice
-            !validPcs && !validRenceng && !validDus -> strings.errAtLeastOnePrice
-            else -> null
-        }
+        when (val result = priceState.parseAndValidate(strings)) {
+            is PriceFormState.ParseResult.Invalid -> {
+                priceError = result.errorMessage
+            }
 
-        if (nameError == null && priceError == null) {
-            onAddProduct(
-                cleanName,
-                if (validPcs) pcsVal else null,
-                if (validRenceng) rencengVal else null,
-                if (validDus) dusVal else null
-            ) {
-                name = ""
-                pricePcsRaw = ""
-                priceRencengRaw = ""
-                priceDusRaw = ""
-                runCatching { nameFocus.requestFocus() }
+            is PriceFormState.ParseResult.Valid -> {
+                priceError = null
+                if (nameError == null) {
+                    onAddProduct(cleanName, result.prices) {
+                        name = ""
+                        priceState.clear()
+                        runCatching { nameFocus.requestFocus() }
+                    }
+                }
             }
         }
     }
@@ -239,56 +215,13 @@ fun CreateProductScreen(
                                 .testTag("create_product_name_input")
                         )
 
-                        Text(
-                            text = strings.pricesHint,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (priceError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 2.dp)
-                        )
-
-                        UnitPriceInputField(
-                            value = pricePcsRaw,
-                            onValueChange = {
-                                pricePcsRaw = sanitizeDigitsOnly(it).take(10)
-                                priceError = null
-                            },
-                            label = strings.labelPricePcs,
-                            optionalHint = strings.optionalHint,
-                            parsedPrice = parsedPcs,
-                            isError = priceError != null && parsedPcs == null && parsedRenceng == null && parsedDus == null,
-                            imeAction = ImeAction.Next,
-                            onDone = null,
-                            testTag = "create_price_pcs_input"
-                        )
-
-                        UnitPriceInputField(
-                            value = priceRencengRaw,
-                            onValueChange = {
-                                priceRencengRaw = sanitizeDigitsOnly(it).take(10)
-                                priceError = null
-                            },
-                            label = strings.labelPriceRenceng,
-                            optionalHint = strings.optionalHint,
-                            parsedPrice = parsedRenceng,
-                            isError = priceError != null && parsedPcs == null && parsedRenceng == null && parsedDus == null,
-                            imeAction = ImeAction.Next,
-                            onDone = null,
-                            testTag = "create_price_renceng_input"
-                        )
-
-                        UnitPriceInputField(
-                            value = priceDusRaw,
-                            onValueChange = {
-                                priceDusRaw = sanitizeDigitsOnly(it).take(10)
-                                priceError = null
-                            },
-                            label = strings.labelPriceDus,
-                            optionalHint = strings.optionalHint,
-                            parsedPrice = parsedDus,
-                            isError = priceError != null && parsedPcs == null && parsedRenceng == null && parsedDus == null,
-                            imeAction = ImeAction.Done,
-                            onDone = { submit() },
-                            testTag = "create_price_dus_input"
+                        MultiUnitPriceFieldsSection(
+                            state = priceState,
+                            strings = strings,
+                            hasError = priceError != null,
+                            tagPrefix = "create",
+                            onAnyChange = { priceError = null },
+                            onDone = { submit() }
                         )
 
                         if (priceError != null) {
@@ -397,51 +330,4 @@ fun CreateProductScreen(
             item { Spacer(modifier = Modifier.height(12.dp)) }
         }
     }
-}
-
-@Composable
-private fun UnitPriceInputField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    label: String,
-    optionalHint: String,
-    parsedPrice: Long?,
-    isError: Boolean,
-    imeAction: ImeAction,
-    onDone: (() -> Unit)?,
-    testTag: String
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label) },
-        placeholder = { Text(optionalHint) },
-        leadingIcon = { Icon(Icons.Rounded.Payments, contentDescription = null) },
-        prefix = { Text("Rp ") },
-        isError = isError,
-        supportingText = parsedPrice?.let { price ->
-            {
-                Text(
-                    text = formatRupiah(price),
-                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMono),
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        },
-        singleLine = true,
-        textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = JetBrainsMono),
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Number,
-            imeAction = imeAction
-        ),
-        keyboardActions = if (onDone != null) {
-            KeyboardActions(onDone = { onDone() })
-        } else {
-            KeyboardActions.Default
-        },
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(testTag)
-    )
 }

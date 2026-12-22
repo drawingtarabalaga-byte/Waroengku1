@@ -13,14 +13,66 @@ enum class AppLanguage(val code: String, val nativeName: String, val flagLabel: 
     }
 }
 
-enum class PriceUnit(val code: String) {
-    PCS("pcs"),
-    RENCENG("renceng"),
-    DUS("dus");
+enum class PriceUnitCategory {
+    UNIT,
+    LITER,
+    KG
+}
+
+enum class PriceUnit(
+    val code: String,
+    val idKey: String,
+    val category: PriceUnitCategory
+) {
+    PCS("pcs", "pcs", PriceUnitCategory.UNIT),
+    RENCENG("renceng", "renceng", PriceUnitCategory.UNIT),
+    DUS("dus", "dus", PriceUnitCategory.UNIT),
+    LITER_1_4("1/4 liter", "liter_1_4", PriceUnitCategory.LITER),
+    LITER_1_2("1/2 liter", "liter_1_2", PriceUnitCategory.LITER),
+    LITER_3_4("3/4 liter", "liter_3_4", PriceUnitCategory.LITER),
+    LITER_1("1 liter", "liter_1", PriceUnitCategory.LITER),
+    KG_1_4("1/4 kg", "kg_1_4", PriceUnitCategory.KG),
+    KG_1_2("1/2 kg", "kg_1_2", PriceUnitCategory.KG),
+    KG_3_4("3/4 kg", "kg_3_4", PriceUnitCategory.KG),
+    KG_1("1 kg", "kg_1", PriceUnitCategory.KG);
 
     companion object {
         fun fromCode(code: String?): PriceUnit =
             entries.firstOrNull { it.code == code } ?: PCS
+    }
+}
+
+data class ProductPrices(
+    val pcs: Long? = null,
+    val renceng: Long? = null,
+    val dus: Long? = null,
+    val literQuarter: Long? = null,
+    val literHalf: Long? = null,
+    val literThreeQuarter: Long? = null,
+    val literOne: Long? = null,
+    val kgQuarter: Long? = null,
+    val kgHalf: Long? = null,
+    val kgThreeQuarter: Long? = null,
+    val kgOne: Long? = null,
+) {
+    fun hasAnyPrice(): Boolean = allValues().any { it != null }
+    fun areAllValidOrNull(): Boolean = allValues().all { it == null || it in 0L..MAX_PRICE }
+    fun primaryOrNull(): Long? = allValues().firstOrNull { it != null }
+
+    fun hasAnyLiter(): Boolean =
+        literQuarter != null || literHalf != null || literThreeQuarter != null || literOne != null
+
+    fun hasAnyKg(): Boolean =
+        kgQuarter != null || kgHalf != null || kgThreeQuarter != null || kgOne != null
+
+    private fun allValues(): List<Long?> = listOf(
+        pcs, renceng, dus,
+        literQuarter, literHalf, literThreeQuarter, literOne,
+        kgQuarter, kgHalf, kgThreeQuarter, kgOne
+    )
+
+    companion object {
+        const val MAX_PRICE = 1_000_000_000L
     }
 }
 
@@ -59,13 +111,43 @@ data class Product(
     val pricePcs: Long? = null,
     val priceRenceng: Long? = null,
     val priceDus: Long? = null,
+    val priceLiterQuarter: Long? = null,
+    val priceLiterHalf: Long? = null,
+    val priceLiterThreeQuarter: Long? = null,
+    val priceLiterOne: Long? = null,
+    val priceKgQuarter: Long? = null,
+    val priceKgHalf: Long? = null,
+    val priceKgThreeQuarter: Long? = null,
+    val priceKgOne: Long? = null,
     val createdAtMillis: Long = System.currentTimeMillis(),
     val updatedAtMillis: Long = System.currentTimeMillis()
 ) {
+    fun toPrices(): ProductPrices = ProductPrices(
+        pcs = pricePcs,
+        renceng = priceRenceng,
+        dus = priceDus,
+        literQuarter = priceLiterQuarter,
+        literHalf = priceLiterHalf,
+        literThreeQuarter = priceLiterThreeQuarter,
+        literOne = priceLiterOne,
+        kgQuarter = priceKgQuarter,
+        kgHalf = priceKgHalf,
+        kgThreeQuarter = priceKgThreeQuarter,
+        kgOne = priceKgOne,
+    )
+
     fun availablePriceOptions(): List<Pair<PriceUnit, Long>> = buildList {
         pricePcs?.let { add(PriceUnit.PCS to it) }
         priceRenceng?.let { add(PriceUnit.RENCENG to it) }
         priceDus?.let { add(PriceUnit.DUS to it) }
+        priceLiterQuarter?.let { add(PriceUnit.LITER_1_4 to it) }
+        priceLiterHalf?.let { add(PriceUnit.LITER_1_2 to it) }
+        priceLiterThreeQuarter?.let { add(PriceUnit.LITER_3_4 to it) }
+        priceLiterOne?.let { add(PriceUnit.LITER_1 to it) }
+        priceKgQuarter?.let { add(PriceUnit.KG_1_4 to it) }
+        priceKgHalf?.let { add(PriceUnit.KG_1_2 to it) }
+        priceKgThreeQuarter?.let { add(PriceUnit.KG_3_4 to it) }
+        priceKgOne?.let { add(PriceUnit.KG_1 to it) }
         // Fallback safety for legacy entries
         if (isEmpty()) {
             add(PriceUnit.PCS to price)
@@ -76,6 +158,14 @@ data class Product(
         PriceUnit.PCS -> pricePcs
         PriceUnit.RENCENG -> priceRenceng
         PriceUnit.DUS -> priceDus
+        PriceUnit.LITER_1_4 -> priceLiterQuarter
+        PriceUnit.LITER_1_2 -> priceLiterHalf
+        PriceUnit.LITER_3_4 -> priceLiterThreeQuarter
+        PriceUnit.LITER_1 -> priceLiterOne
+        PriceUnit.KG_1_4 -> priceKgQuarter
+        PriceUnit.KG_1_2 -> priceKgHalf
+        PriceUnit.KG_3_4 -> priceKgThreeQuarter
+        PriceUnit.KG_1 -> priceKgOne
     }
 }
 

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.model.CartItem
 import com.example.data.model.PriceUnit
 import com.example.data.model.Product
+import com.example.data.model.ProductPrices
 import com.example.data.model.UiState
 import com.example.data.model.WarungProfile
 import com.example.data.repository.WaroengkuRepository
@@ -119,17 +120,17 @@ class WaroengkuViewModel(
         }
     }
 
+    suspend fun seedDefaultCatalogOnce(): Result<Unit> = repository.seedDefaultCatalogOnce()
+
     fun addProduct(
         name: String,
-        pricePcs: Long?,
-        priceRenceng: Long?,
-        priceDus: Long?,
+        prices: ProductPrices,
         successMsg: String,
         onSuccess: () -> Unit
     ) {
         viewModelScope.launch {
             _isSaving.value = true
-            val result = repository.addProduct(name, pricePcs, priceRenceng, priceDus)
+            val result = repository.addProduct(name, prices)
             _isSaving.value = false
             result.onSuccess {
                 _events.tryEmit(UiEvent.Message(successMsg))
@@ -143,15 +144,13 @@ class WaroengkuViewModel(
     fun updateProduct(
         productId: String,
         name: String,
-        pricePcs: Long?,
-        priceRenceng: Long?,
-        priceDus: Long?,
+        prices: ProductPrices,
         successMsg: String,
         onSuccess: () -> Unit
     ) {
         viewModelScope.launch {
             _isSaving.value = true
-            val result = repository.updateProduct(productId, name, pricePcs, priceRenceng, priceDus)
+            val result = repository.updateProduct(productId, name, prices)
             _isSaving.value = false
             result.onSuccess {
                 _events.tryEmit(UiEvent.Message(successMsg))
