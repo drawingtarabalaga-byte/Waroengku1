@@ -1,0 +1,6 @@
+{
+  "name": "Waroengku",
+  "description": "Aplikasi kasir dan daftar belanja pintar untuk warung: kelola daftar produk, keranjang belanja otomatis, cetak dan bagikan struk.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

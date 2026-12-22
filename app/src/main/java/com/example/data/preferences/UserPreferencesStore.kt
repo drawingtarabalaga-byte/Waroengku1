@@ -1,0 +1,39 @@
+package com.example.data.preferences
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.example.data.model.AppLanguage
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.waroengkuDataStore: DataStore<Preferences> by preferencesDataStore(name = "waroengku_prefs")
+
+class UserPreferencesStore(private val context: Context) {
+    private val keyLanguage = stringPreferencesKey("language_code")
+    private val keyDarkTheme = booleanPreferencesKey("dark_theme")
+
+    val language: Flow<AppLanguage> = context.waroengkuDataStore.data.map { prefs ->
+        AppLanguage.fromCode(prefs[keyLanguage])
+    }
+
+    val darkTheme: Flow<Boolean> = context.waroengkuDataStore.data.map { prefs ->
+        prefs[keyDarkTheme] ?: false
+    }
+
+    suspend fun setLanguage(language: AppLanguage) {
+        context.waroengkuDataStore.edit { prefs ->
+            prefs[keyLanguage] = language.code
+        }
+    }
+
+    suspend fun setDarkTheme(enabled: Boolean) {
+        context.waroengkuDataStore.edit { prefs ->
+            prefs[keyDarkTheme] = enabled
+        }
+    }
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Waroengku</string>
+    <string name="cd_waroengku_logo">Waroengku</string>
+    <string name="cd_empty_catalog">Ilustrasi daftar barang kosong</string>
+    <string name="cd_empty_cart">Ilustrasi keranjang belanja kosong</string>
+</resources>

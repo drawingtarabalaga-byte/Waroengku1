@@ -1,0 +1,137 @@
+{
+  "entities": {
+    "WarungProfile": {
+      "title": "WarungProfile",
+      "description": "User account and warung business metadata stored per authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase Auth UID matching document path."
+        },
+        "username": {
+          "type": "string",
+          "description": "Display username created during registration (2 to 40 characters)."
+        },
+        "businessName": {
+          "type": "string",
+          "description": "Warung or business name (2 to 80 characters)."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "Phone number of the warung owner (6 to 24 characters)."
+        },
+        "languageCode": {
+          "type": "string",
+          "enum": ["id", "en", "jv", "su", "ms"],
+          "description": "Optional preferred UI language code."
+        },
+        "darkTheme": {
+          "type": "boolean",
+          "description": "Optional dark theme preference."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "username", "businessName", "phoneNumber", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "A catalog product item in the user's warung inventory.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Product name (1 to 100 characters)."
+        },
+        "nameLower": {
+          "type": "string",
+          "description": "Lowercase normalized product name for alphabetical sorting."
+        },
+        "price": {
+          "type": "integer",
+          "description": "Unit price in Rupiah (0 to 1,000,000,000)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "name", "nameLower", "price", "createdAt", "updatedAt"]
+    },
+    "CartItem": {
+      "title": "CartItem",
+      "description": "An item added to the user's active shopping cart.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "productId": {
+          "type": "string",
+          "description": "Source product document ID (1 to 128 characters)."
+        },
+        "productName": {
+          "type": "string",
+          "description": "Snapshot of product name (1 to 100 characters)."
+        },
+        "unitPrice": {
+          "type": "integer",
+          "description": "Unit price in Rupiah (0 to 1,000,000,000)."
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "Item quantity in cart (1 to 999,999)."
+        },
+        "checked": {
+          "type": "boolean",
+          "description": "Whether the cart item is marked/checked off."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "productId", "productName", "unitPrice", "quantity", "checked", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "WarungProfile" },
+      "description": "Authenticated user's warung profile document (contains phone PII; strictly owner-only)."
+    },
+    "/users/{userId}/products/{productId}": {
+      "schema": { "$ref": "Product" },
+      "description": "User's private product catalog sorted alphabetically."
+    },
+    "/users/{userId}/cartItems/{cartItemId}": {
+      "schema": { "$ref": "CartItem" },
+      "description": "User's active shopping cart items with check states."
+    }
+  }
+}
