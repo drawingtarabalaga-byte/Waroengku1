@@ -1,5 +1,6 @@
 package com.example.util
 
+import com.example.data.model.PriceUnit
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -27,3 +28,29 @@ fun formatReceiptDate(date: Date = Date(), languageCode: String = "id"): String 
 }
 
 fun formatPhoneDisplay(raw: String): String = raw.trim()
+
+fun formatQuantityWithUnit(quantity: Long, unit: PriceUnit): String = when (unit) {
+    PriceUnit.PCS, PriceUnit.RENCENG, PriceUnit.DUS -> "$quantity ${unit.code}"
+    PriceUnit.LITER_1 -> "$quantity liter"
+    PriceUnit.KG_1 -> "$quantity kg"
+    PriceUnit.LITER_1_4,
+    PriceUnit.LITER_1_2,
+    PriceUnit.LITER_3_4,
+    PriceUnit.KG_1_4,
+    PriceUnit.KG_1_2,
+    PriceUnit.KG_3_4 -> if (quantity == 1L) unit.code else "$quantity × ${unit.code}"
+}
+
+fun formatReceiptMultiplier(quantity: Long, unit: PriceUnit): String {
+    val label = formatQuantityWithUnit(quantity, unit)
+    val isMultiFraction = quantity > 1L && when (unit) {
+        PriceUnit.LITER_1_4,
+        PriceUnit.LITER_1_2,
+        PriceUnit.LITER_3_4,
+        PriceUnit.KG_1_4,
+        PriceUnit.KG_1_2,
+        PriceUnit.KG_3_4 -> true
+        else -> false
+    }
+    return if (isMultiFraction) "($label)" else label
+}

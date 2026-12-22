@@ -9,6 +9,7 @@ import com.example.data.model.ProductPrices
 import com.example.data.model.UiState
 import com.example.data.model.WarungProfile
 import com.example.data.repository.WaroengkuRepository
+import com.example.util.formatQuantityWithUnit
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -182,7 +183,8 @@ class WaroengkuViewModel(
         viewModelScope.launch {
             val result = repository.addOrIncrementCartItem(product, unit, unitPrice, quantity)
             result.onSuccess {
-                _events.tryEmit(UiEvent.Message("${product.name} ($quantity ${unit.code}) $addedMsgSuffix"))
+                val qtyLabel = formatQuantityWithUnit(quantity, unit)
+                _events.tryEmit(UiEvent.Message("${product.name} ($qtyLabel) $addedMsgSuffix"))
             }.onFailure {
                 _events.tryEmit(UiEvent.Message(it.localizedMessage ?: "Gagal memasukkan ke keranjang"))
             }

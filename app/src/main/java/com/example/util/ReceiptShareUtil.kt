@@ -61,9 +61,11 @@ object ReceiptShareUtil {
             if (priceMode == SharePriceMode.WITH_PRICES) {
                 grandTotal += item.subtotal
                 sb.appendLine("${idx + 1}. $mark${item.productName}")
-                sb.appendLine("   ${item.quantity} ${item.unit.code} × ${formatRupiah(item.unitPrice)} = ${formatRupiah(item.subtotal)}")
+                val qtyExpr = formatReceiptMultiplier(item.quantity, item.unit)
+                sb.appendLine("   $qtyExpr × ${formatRupiah(item.unitPrice)} = ${formatRupiah(item.subtotal)}")
             } else {
-                sb.appendLine("${idx + 1}. $mark${item.productName}  (${item.quantity} ${item.unit.code})")
+                val qtyLabel = formatQuantityWithUnit(item.quantity, item.unit)
+                sb.appendLine("${idx + 1}. $mark${item.productName}  ($qtyLabel)")
             }
         }
 
@@ -244,11 +246,12 @@ object ReceiptShareUtil {
             if (priceMode == SharePriceMode.WITH_PRICES) {
                 total += item.subtotal
                 y += 32f
-                canvas.drawText("${item.quantity} ${item.unit.code} × ${formatRupiah(item.unitPrice)}", pad + 26f, y, monoPaint)
+                val qtyExpr = formatReceiptMultiplier(item.quantity, item.unit)
+                canvas.drawText("$qtyExpr × ${formatRupiah(item.unitPrice)}", pad + 26f, y, monoPaint)
                 canvas.drawText(formatRupiah(item.subtotal), width - pad, y, monoRightPaint)
                 y += 46f
             } else {
-                canvas.drawText("${item.quantity} ${item.unit.code}", width - pad, y, monoRightPaint)
+                canvas.drawText(formatQuantityWithUnit(item.quantity, item.unit), width - pad, y, monoRightPaint)
                 y += 52f
             }
         }
@@ -381,11 +384,12 @@ object ReceiptShareUtil {
             if (priceMode == SharePriceMode.WITH_PRICES) {
                 total += item.subtotal
                 y += 16f
-                canvas.drawText("${item.quantity} ${item.unit.code} × ${formatRupiah(item.unitPrice)}", pad + 14f, y, monoPaint)
+                val qtyExpr = formatReceiptMultiplier(item.quantity, item.unit)
+                canvas.drawText("$qtyExpr × ${formatRupiah(item.unitPrice)}", pad + 14f, y, monoPaint)
                 canvas.drawText(formatRupiah(item.subtotal), pageWidth - pad, y, monoRight)
                 y += 26f
             } else {
-                canvas.drawText("${item.quantity} ${item.unit.code}", pageWidth - pad, y, monoRight)
+                canvas.drawText(formatQuantityWithUnit(item.quantity, item.unit), pageWidth - pad, y, monoRight)
                 y += 26f
             }
         }
