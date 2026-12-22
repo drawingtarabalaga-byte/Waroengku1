@@ -71,7 +71,7 @@ fun CreateProductScreen(
 
     val parsedPrice = priceRaw.toLongOrNull()
     val recentProducts = remember(products) {
-        products.sortedByDescending { it.createdAt?.toDate()?.time ?: 0L }.take(6)
+        products.sortedByDescending { it.createdAtMillis }.take(6)
     }
 
     fun submit() {

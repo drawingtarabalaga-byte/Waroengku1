@@ -1,0 +1,70 @@
+package com.example.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface WaroengkuDao {
+
+    // Profile
+    @Query("SELECT * FROM warung_profile WHERE id = 'local_owner' LIMIT 1")
+    fun observeProfile(): Flow<WarungProfileEntity?>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertProfile(profile: WarungProfileEntity)
+
+    @Query("DELETE FROM warung_profile")
+    suspend fun deleteProfile()
+
+    // Products (sorted A-Z case-insensitive)
+    @Query("SELECT * FROM products ORDER BY nameLower ASC")
+    fun observeProducts(): Flow<List<ProductEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertProduct(product: ProductEntity)
+
+    @Query("UPDATE products SET name = :name, nameLower = :nameLower, price = :price, updatedAtMillis = :updatedAt WHERE id = :id")
+    suspend fun updateProduct(id: String, name: String, nameLower: String, price: Long, updatedAt: Long)
+
+    @Query("DELETE FROM products WHERE id = :id")
+    suspend fun deleteProduct(id: String)
+
+    @Query("DELETE FROM products")
+    suspend fun deleteAllProducts()
+
+    // Cart Items
+    @Query("SELECT * FROM cart_items ORDER BY LOWER(productName) ASC")
+    fun observeCart(): Flow<List<CartItemEntity>>
+
+    @Query("SELECT * FROM cart_items WHERE id = :id LIMIT 1")
+    suspend fun getCartItemById(id: String): CartItemEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCartItem(item: CartItemEntity)
+
+    @Query("UPDATE cart_items SET quantity = :quantity, updatedAtMillis = :updatedAt WHERE id = :id")
+    suspend fun updateCartQuantity(id: String, quantity: Long, updatedAt: Long)
+
+    @Query("UPDATE cart_items SET checked = :checked, updatedAtMillis = :updatedAt WHERE id = :id")
+    suspend fun updateCartChecked(id: String, checked: Boolean, updatedAt: Long)
+
+    @Query("UPDATE cart_items SET checked = :checked, updatedAtMillis = :updatedAt")
+    suspend fun setAllCartChecked(checked: Boolean, updatedAt: Long)
+
+    @Query("DELETE FROM cart_items WHERE id = :id")
+    suspend fun deleteCartItem(id: String)
+
+    @Query("DELETE FROM cart_items")
+    suspend fun clearCart()
+
+    @Transaction
+    suspend fun deleteAllData() {
+        clearCart()
+        deleteAllProducts()
+        deleteProfile()
+    }
+}

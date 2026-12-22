@@ -16,6 +16,7 @@ private val Context.waroengkuDataStore: DataStore<Preferences> by preferencesDat
 class UserPreferencesStore(private val context: Context) {
     private val keyLanguage = stringPreferencesKey("language_code")
     private val keyDarkTheme = booleanPreferencesKey("dark_theme")
+    private val keyLoggedIn = booleanPreferencesKey("is_logged_in")
 
     val language: Flow<AppLanguage> = context.waroengkuDataStore.data.map { prefs ->
         AppLanguage.fromCode(prefs[keyLanguage])
@@ -23,6 +24,10 @@ class UserPreferencesStore(private val context: Context) {
 
     val darkTheme: Flow<Boolean> = context.waroengkuDataStore.data.map { prefs ->
         prefs[keyDarkTheme] ?: false
+    }
+
+    val isLoggedIn: Flow<Boolean> = context.waroengkuDataStore.data.map { prefs ->
+        prefs[keyLoggedIn] ?: false
     }
 
     suspend fun setLanguage(language: AppLanguage) {
@@ -34,6 +39,12 @@ class UserPreferencesStore(private val context: Context) {
     suspend fun setDarkTheme(enabled: Boolean) {
         context.waroengkuDataStore.edit { prefs ->
             prefs[keyDarkTheme] = enabled
+        }
+    }
+
+    suspend fun setLoggedIn(loggedIn: Boolean) {
+        context.waroengkuDataStore.edit { prefs ->
+            prefs[keyLoggedIn] = loggedIn
         }
     }
 }

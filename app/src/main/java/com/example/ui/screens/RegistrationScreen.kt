@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
@@ -33,10 +34,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,19 +56,20 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.i18n.AppStrings
+import com.example.data.model.WarungProfile
 import com.example.ui.components.WaroengkuLogoBadge
 
 @Composable
 fun RegistrationScreen(
     strings: AppStrings,
+    existingProfile: WarungProfile?,
     isSaving: Boolean,
-    defaultEmail: String?,
     onRegister: (username: String, businessName: String, phoneNumber: String, onError: (String) -> Unit) -> Unit,
-    onSwitchAccount: () -> Unit
+    onResumeExisting: () -> Unit
 ) {
-    var phoneNumber by remember { mutableStateOf("") }
-    var businessName by remember { mutableStateOf("") }
-    var username by remember { mutableStateOf("") }
+    var phoneNumber by remember(existingProfile) { mutableStateOf(existingProfile?.phoneNumber ?: "") }
+    var businessName by remember(existingProfile) { mutableStateOf(existingProfile?.businessName ?: "") }
+    var username by remember(existingProfile) { mutableStateOf(existingProfile?.username ?: "") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     fun submit() {
@@ -109,7 +111,7 @@ fun RegistrationScreen(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(2.2f)
+                    .aspectRatio(2.1f)
                     .clip(RoundedCornerShape(20.dp))
             )
 
@@ -125,16 +127,36 @@ fun RegistrationScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            if (!defaultEmail.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = defaultEmail,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
+
+            if (existingProfile != null) {
+                Spacer(modifier = Modifier.height(14.dp))
+                OutlinedButton(
+                    onClick = onResumeExisting,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("resume_existing_account_button")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Storefront,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "${existingProfile.businessName} (@${existingProfile.username})",
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -248,16 +270,7 @@ fun RegistrationScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-            TextButton(
-                onClick = onSwitchAccount,
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .height(48.dp)
-                    .testTag("switch_account_button")
-            ) {
-                Text(strings.btnSignOut)
-            }
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }
