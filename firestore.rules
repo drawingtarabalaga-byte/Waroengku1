@@ -32,6 +32,22 @@ service cloud.firestore {
       return ts is timestamp && ts <= request.time;
     }
 
+    function isValidPrice(value) {
+      return value is int && value >= 0 && value <= 1000000000;
+    }
+
+    function isValidOptionalPrice(data, key) {
+      return !(key in data) || isValidPrice(data[key]);
+    }
+
+    function isValidPriceUnit(unit) {
+      return unit is string && unit in [
+        'pcs', 'renceng', 'dus', 'slop', 'pack', 'bks',
+        '1/4 liter', '1/2 liter', '3/4 liter', '1 liter',
+        '1/4 kg', '1/2 kg', '3/4 kg', '1 kg'
+      ];
+    }
+
     // Validation Helper: WarungProfile (strictly owner-isolated PII)
     function isValidWarungProfile(data) {
       return data.userId is string && data.userId == request.auth.uid &&
@@ -44,22 +60,37 @@ service cloud.firestore {
              isValidTimestamp(data.updatedAt);
     }
 
-    // Validation Helper: Product
+    // Validation Helper: Product (14 optional multi-unit price fields)
     function isValidProduct(data) {
       return data.userId is string && data.userId == request.auth.uid &&
              data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
              data.nameLower is string && data.nameLower.size() >= 1 && data.nameLower.size() <= 100 &&
-             data.price is int && data.price >= 0 && data.price <= 1000000000 &&
+             isValidPrice(data.price) &&
+             isValidOptionalPrice(data, 'pricePcs') &&
+             isValidOptionalPrice(data, 'priceRenceng') &&
+             isValidOptionalPrice(data, 'priceDus') &&
+             isValidOptionalPrice(data, 'priceSlop') &&
+             isValidOptionalPrice(data, 'pricePack') &&
+             isValidOptionalPrice(data, 'priceBks') &&
+             isValidOptionalPrice(data, 'priceLiterQuarter') &&
+             isValidOptionalPrice(data, 'priceLiterHalf') &&
+             isValidOptionalPrice(data, 'priceLiterThreeQuarter') &&
+             isValidOptionalPrice(data, 'priceLiterOne') &&
+             isValidOptionalPrice(data, 'priceKgQuarter') &&
+             isValidOptionalPrice(data, 'priceKgHalf') &&
+             isValidOptionalPrice(data, 'priceKgThreeQuarter') &&
+             isValidOptionalPrice(data, 'priceKgOne') &&
              isValidTimestamp(data.createdAt) &&
              isValidTimestamp(data.updatedAt);
     }
 
-    // Validation Helper: CartItem
+    // Validation Helper: CartItem (with unit allowlist)
     function isValidCartItem(data) {
       return data.userId is string && data.userId == request.auth.uid &&
              data.productId is string && isValidId(data.productId) &&
              data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 100 &&
-             data.unitPrice is int && data.unitPrice >= 0 && data.unitPrice <= 1000000000 &&
+             isValidPriceUnit(data.unit) &&
+             isValidPrice(data.unitPrice) &&
              data.quantity is int && data.quantity >= 1 && data.quantity <= 999999 &&
              data.checked is bool &&
              isValidTimestamp(data.createdAt) &&
@@ -95,14 +126,26 @@ service cloud.firestore {
                          isValidId(productId) &&
                          isValidProduct(incoming()) &&
                          incoming().keys().hasAll(['userId', 'name', 'nameLower', 'price', 'createdAt', 'updatedAt']) &&
-                         incoming().keys().hasOnly(['userId', 'name', 'nameLower', 'price', 'createdAt', 'updatedAt']);
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'nameLower', 'price',
+                           'pricePcs', 'priceRenceng', 'priceDus', 'priceSlop', 'pricePack', 'priceBks',
+                           'priceLiterQuarter', 'priceLiterHalf', 'priceLiterThreeQuarter', 'priceLiterOne',
+                           'priceKgQuarter', 'priceKgHalf', 'priceKgThreeQuarter', 'priceKgOne',
+                           'createdAt', 'updatedAt'
+                         ]);
 
         allow update: if isOwner(userId) &&
                          isValidId(productId) &&
                          isValidProduct(incoming()) &&
                          incoming().userId == existing().userId &&
                          incoming().createdAt == existing().createdAt &&
-                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'nameLower', 'price', 'updatedAt']);
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'nameLower', 'price',
+                           'pricePcs', 'priceRenceng', 'priceDus', 'priceSlop', 'pricePack', 'priceBks',
+                           'priceLiterQuarter', 'priceLiterHalf', 'priceLiterThreeQuarter', 'priceLiterOne',
+                           'priceKgQuarter', 'priceKgHalf', 'priceKgThreeQuarter', 'priceKgOne',
+                           'updatedAt'
+                         ]);
 
         allow delete: if isOwner(userId) && isValidId(productId);
       }
@@ -115,18 +158,17 @@ service cloud.firestore {
         allow create: if isOwner(userId) &&
                          isValidId(cartItemId) &&
                          isValidCartItem(incoming()) &&
-                         incoming().keys().hasAll(['userId', 'productId', 'productName', 'unitPrice', 'quantity', 'checked', 'createdAt', 'updatedAt']) &&
-                         incoming().keys().hasOnly(['userId', 'productId', 'productName', 'unitPrice', 'quantity', 'checked', 'createdAt', 'updatedAt']);
+                         incoming().keys().hasAll(['userId', 'productId', 'productName', 'unit', 'unitPrice', 'quantity', 'checked', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'productId', 'productName', 'unit', 'unitPrice', 'quantity', 'checked', 'createdAt', 'updatedAt']);
 
         allow update: if isOwner(userId) &&
                          isValidId(cartItemId) &&
                          isValidCartItem(incoming()) &&
                          incoming().userId == existing().userId &&
                          incoming().productId == existing().productId &&
+                         (!('unit' in existing()) || incoming().unit == existing().unit) &&
                          incoming().createdAt == existing().createdAt &&
-                         (
-                           incoming().diff(existing()).affectedKeys().hasOnly(['productName', 'unitPrice', 'quantity', 'checked', 'updatedAt'])
-                         );
+                         incoming().diff(existing()).affectedKeys().hasOnly(['productName', 'unit', 'unitPrice', 'quantity', 'checked', 'updatedAt']);
 
         allow delete: if isOwner(userId) && isValidId(cartItemId);
       }

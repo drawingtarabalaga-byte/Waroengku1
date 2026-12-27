@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -54,9 +55,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.data.auth.authStateFlow
+import com.example.data.auth.signOutFromGoogle
 import com.example.data.i18n.AppStrings
 import com.example.data.i18n.stringsFor
-import com.example.data.local.WaroengkuDatabase
 import com.example.data.model.AppLanguage
 import com.example.data.model.AppTab
 import com.example.data.model.CartItem
@@ -66,7 +68,9 @@ import com.example.data.model.ProductPrices
 import com.example.data.model.UiState
 import com.example.data.model.WarungProfile
 import com.example.data.preferences.UserPreferencesStore
+import com.example.data.repository.DeleteAccountResult
 import com.example.data.repository.WaroengkuRepository
+import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CartScreen
 import com.example.ui.screens.CatalogScreen
 import com.example.ui.screens.CreateProductScreen
@@ -74,27 +78,63 @@ import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.RegistrationScreen
 import com.example.ui.theme.WaroengkuTheme
 import com.example.ui.viewmodel.WaroengkuViewModel
-import kotlinx.coroutines.flow.first
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.auth
 import kotlinx.coroutines.launch
 
 @Composable
 fun WaroengkuApp() {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val prefsStore = remember(context) { UserPreferencesStore(context.applicationContext) }
     val currentLanguage by prefsStore.language.collectAsStateWithLifecycle(initialValue = AppLanguage.ID)
     val isDarkTheme by prefsStore.darkTheme.collectAsStateWithLifecycle(initialValue = false)
-    val isLoggedIn by prefsStore.isLoggedIn.collectAsStateWithLifecycle(initialValue = false)
     val strings = remember(currentLanguage) { stringsFor(currentLanguage) }
 
+    val auth = remember { Firebase.auth }
+    val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
+
+    WaroengkuTheme(darkTheme = isDarkTheme) {
+        val user = currentUser
+        if (user == null) {
+            AuthScreen(strings = strings)
+        } else {
+            key(user.uid) {
+                AuthenticatedWaroengku(
+                    user = user,
+                    prefsStore = prefsStore,
+                    currentLanguage = currentLanguage,
+                    isDarkTheme = isDarkTheme,
+                    strings = strings
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AuthenticatedWaroengku(
+    user: FirebaseUser,
+    prefsStore: UserPreferencesStore,
+    currentLanguage: AppLanguage,
+    isDarkTheme: Boolean,
+    strings: AppStrings
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+
     val viewModel: WaroengkuViewModel = viewModel(
+        key = user.uid,
         factory = viewModelFactory {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY]) {
                     "APPLICATION_KEY missing from CreationExtras"
                 }
-                val db = WaroengkuDatabase.getInstance(app)
-                WaroengkuViewModel(WaroengkuRepository(db.dao()))
+                WaroengkuViewModel(
+                    repository = WaroengkuRepository(app.applicationContext),
+                    currentUserId = user.uid
+                )
             }
         }
     )
@@ -106,14 +146,31 @@ fun WaroengkuApp() {
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val isSaving by viewModel.isSaving.collectAsStateWithLifecycle()
 
-    val snackbarHostState = remember { SnackbarHostState() }
-    LaunchedEffect(prefsStore, viewModel) {
-        val alreadySeeded = prefsStore.isDefaultCatalogSeededV1.first()
-        if (!alreadySeeded) {
-            val result = viewModel.seedDefaultCatalogOnce()
+    LaunchedEffect(user.uid) {
+        if (!prefsStore.isCloudInitialized(user.uid)) {
+            val result = viewModel.ensureCloudCatalogInitialized(
+                fallbackLanguageCode = currentLanguage.code,
+                fallbackDarkTheme = isDarkTheme
+            )
             if (result.isSuccess) {
-                prefsStore.markDefaultCatalogSeededV1()
+                prefsStore.markCloudInitialized(user.uid)
             }
+        }
+    }
+
+    // Apply cloud-synced preferences when profile arrives
+    val loadedProfile = (profileState as? UiState.Success)?.data
+    LaunchedEffect(loadedProfile?.languageCode, loadedProfile?.darkTheme) {
+        val cloudLang = loadedProfile?.languageCode
+        if (!cloudLang.isNullOrBlank()) {
+            val lang = AppLanguage.fromCode(cloudLang)
+            if (lang != currentLanguage) {
+                prefsStore.setLanguage(lang)
+            }
+        }
+        val cloudDark = loadedProfile?.darkTheme
+        if (cloudDark != null && cloudDark != isDarkTheme) {
+            prefsStore.setDarkTheme(cloudDark)
         }
     }
 
@@ -125,128 +182,146 @@ fun WaroengkuApp() {
         }
     }
 
-    WaroengkuTheme(darkTheme = isDarkTheme) {
-        when (val pState = profileState) {
-            is UiState.Loading -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.safeDrawing),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                }
+    when (val pState = profileState) {
+        is UiState.Loading -> {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             }
+        }
 
-            is UiState.Error -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "${strings.errLoading}: ${pState.message}",
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
+        is UiState.Error -> {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "${strings.errLoading}: ${pState.message}",
+                    color = MaterialTheme.colorScheme.error
+                )
             }
+        }
 
-            is UiState.Success -> {
-                val profile = pState.data
-                if (profile == null || !isLoggedIn) {
-                    RegistrationScreen(
-                        strings = strings,
-                        existingProfile = profile,
-                        isSaving = isSaving,
-                        onRegister = { username, businessName, phoneNumber, onError ->
-                            viewModel.registerProfile(
-                                username = username,
-                                businessName = businessName,
-                                phoneNumber = phoneNumber,
-                                onSuccess = {
-                                    scope.launch { prefsStore.setLoggedIn(true) }
-                                },
-                                onError = onError
-                            )
-                        },
-                        onResumeExisting = {
-                            scope.launch { prefsStore.setLoggedIn(true) }
-                        }
-                    )
-                } else {
-                    val allProducts = (productsState as? UiState.Success<List<Product>>)?.data ?: emptyList()
-                    val cartItems = (cartState as? UiState.Success<List<CartItem>>)?.data ?: emptyList()
+        is UiState.Success -> {
+            val profile = pState.data
+            if (profile == null) {
+                val suggestedUsername = remember(user.displayName, user.email) {
+                    user.displayName
+                        ?.trim()
+                        ?.takeIf { it.length >= 2 }
+                        ?.take(40)
+                        ?: user.email?.substringBefore("@")?.take(40).orEmpty()
+                }
+                RegistrationScreen(
+                    strings = strings,
+                    existingProfile = if (suggestedUsername.isNotBlank()) {
+                        WarungProfile(username = suggestedUsername)
+                    } else null,
+                    isSaving = isSaving,
+                    onRegister = { username, businessName, phoneNumber, onError ->
+                        viewModel.registerProfile(
+                            username = username,
+                            businessName = businessName,
+                            phoneNumber = phoneNumber,
+                            languageCode = currentLanguage.code,
+                            darkTheme = isDarkTheme,
+                            onSuccess = {},
+                            onError = onError
+                        )
+                    },
+                    onResumeExisting = {}
+                )
+            } else {
+                val allProducts = (productsState as? UiState.Success<List<Product>>)?.data ?: emptyList()
+                val cartItems = (cartState as? UiState.Success<List<CartItem>>)?.data ?: emptyList()
 
-                    MainWaroengkuScaffold(
-                        strings = strings,
-                        currentLanguage = currentLanguage,
-                        isDarkTheme = isDarkTheme,
-                        profile = profile,
-                        allProducts = allProducts,
-                        filteredProducts = filteredProducts,
-                        cartItems = cartItems,
-                        searchQuery = searchQuery,
-                        isSaving = isSaving,
-                        snackbarHostState = snackbarHostState,
-                        onSearchQueryChange = viewModel::setSearchQuery,
-                        onAddProduct = { name, prices, onSuccess ->
-                            viewModel.addProduct(name, prices, strings.msgProductAdded, onSuccess)
-                        },
-                        onUpdateProduct = { id, name, prices, onSuccess ->
-                            viewModel.updateProduct(id, name, prices, strings.msgProductUpdated, onSuccess)
-                        },
-                        onDeleteProduct = { id ->
-                            viewModel.deleteProduct(id, strings.msgProductDeleted)
-                        },
-                        onAddToCart = { product, unit, unitPrice, qty ->
-                            viewModel.addToCart(product, unit, unitPrice, qty, strings.msgAddedToCart)
-                        },
-                        onUpdateCartQty = viewModel::updateCartQuantity,
-                        onToggleCartChecked = viewModel::toggleCartChecked,
-                        onMarkAllCart = { checked ->
-                            viewModel.setAllCartChecked(
-                                checked,
-                                if (checked) strings.msgMarkedAll else strings.msgUnmarkedAll
-                            )
-                        },
-                        onRemoveCartItem = { id ->
-                            viewModel.removeFromCart(id, strings.msgRemovedFromCart)
-                        },
-                        onClearCart = {
-                            viewModel.clearCart(strings.msgRemovedFromCart)
-                        },
-                        onLanguageSelected = { lang ->
-                            scope.launch { prefsStore.setLanguage(lang) }
-                        },
-                        onThemeChanged = { dark ->
-                            scope.launch { prefsStore.setDarkTheme(dark) }
-                        },
-                        onUpdateProfile = { username, businessName, phone, onSuccess, onError ->
-                            viewModel.updateProfile(
-                                username = username,
-                                businessName = businessName,
-                                phoneNumber = phone,
-                                successMsg = strings.profileUpdatedMsg,
-                                onSuccess = onSuccess,
-                                onError = onError
-                            )
-                        },
-                        onSignOut = {
-                            scope.launch { prefsStore.setLoggedIn(false) }
-                        },
-                        onDeleteAccount = {
-                            scope.launch {
-                                viewModel.deleteAllUserData()
-                                prefsStore.setLoggedIn(false)
+                MainWaroengkuScaffold(
+                    strings = strings,
+                    currentLanguage = currentLanguage,
+                    isDarkTheme = isDarkTheme,
+                    profile = profile,
+                    userEmail = user.email,
+                    allProducts = allProducts,
+                    filteredProducts = filteredProducts,
+                    cartItems = cartItems,
+                    searchQuery = searchQuery,
+                    isSaving = isSaving,
+                    snackbarHostState = snackbarHostState,
+                    onSearchQueryChange = viewModel::setSearchQuery,
+                    onAddProduct = { name, prices, onSuccess ->
+                        viewModel.addProduct(name, prices, strings.msgProductAdded, onSuccess)
+                    },
+                    onUpdateProduct = { id, name, prices, onSuccess ->
+                        viewModel.updateProduct(id, name, prices, strings.msgProductUpdated, onSuccess)
+                    },
+                    onDeleteProduct = { id ->
+                        viewModel.deleteProduct(id, strings.msgProductDeleted)
+                    },
+                    onAddToCart = { product, unit, unitPrice, qty ->
+                        viewModel.addToCart(product, unit, unitPrice, qty, strings.msgAddedToCart)
+                    },
+                    onUpdateCartQty = viewModel::updateCartQuantity,
+                    onToggleCartChecked = viewModel::toggleCartChecked,
+                    onMarkAllCart = { checked ->
+                        viewModel.setAllCartChecked(
+                            checked,
+                            if (checked) strings.msgMarkedAll else strings.msgUnmarkedAll
+                        )
+                    },
+                    onRemoveCartItem = { id ->
+                        viewModel.removeFromCart(id, strings.msgRemovedFromCart)
+                    },
+                    onClearCart = {
+                        viewModel.clearCart(strings.msgRemovedFromCart)
+                    },
+                    onLanguageSelected = { lang ->
+                        scope.launch { prefsStore.setLanguage(lang) }
+                        viewModel.syncPreferences(languageCode = lang.code)
+                    },
+                    onThemeChanged = { dark ->
+                        scope.launch { prefsStore.setDarkTheme(dark) }
+                        viewModel.syncPreferences(darkTheme = dark)
+                    },
+                    onUpdateProfile = { username, businessName, phone, onSuccess, onError ->
+                        viewModel.updateProfile(
+                            username = username,
+                            businessName = businessName,
+                            phoneNumber = phone,
+                            successMsg = strings.profileUpdatedMsg,
+                            onSuccess = onSuccess,
+                            onError = onError
+                        )
+                    },
+                    onSignOut = {
+                        scope.launch { signOutFromGoogle(context) }
+                    },
+                    onDeleteAccount = {
+                        scope.launch {
+                            when (val result = viewModel.deleteAllUserData()) {
+                                is DeleteAccountResult.Deleted -> {
+                                    signOutFromGoogle(context)
+                                }
+                                is DeleteAccountResult.NeedsReauth -> {
+                                    snackbarHostState.showSnackbar(strings.msgDeleteAccountReauth)
+                                    signOutFromGoogle(context)
+                                }
+                                is DeleteAccountResult.Error -> {
+                                    snackbarHostState.showSnackbar(result.message)
+                                }
                             }
-                        },
-                        onShowMessage = { msg ->
-                            scope.launch { snackbarHostState.showSnackbar(msg) }
                         }
-                    )
-                }
+                    },
+                    onShowMessage = { msg ->
+                        scope.launch { snackbarHostState.showSnackbar(msg) }
+                    }
+                )
             }
         }
     }
@@ -266,6 +341,7 @@ private fun MainWaroengkuScaffold(
     currentLanguage: AppLanguage,
     isDarkTheme: Boolean,
     profile: WarungProfile,
+    userEmail: String?,
     allProducts: List<Product>,
     filteredProducts: List<Product>,
     cartItems: List<CartItem>,
@@ -446,7 +522,7 @@ private fun MainWaroengkuScaffold(
                         AppTab.PROFILE -> ProfileScreen(
                             strings = strings,
                             profile = profile,
-                            userEmail = null,
+                            userEmail = userEmail,
                             currentLanguage = currentLanguage,
                             isDarkTheme = isDarkTheme,
                             isSaving = isSaving,

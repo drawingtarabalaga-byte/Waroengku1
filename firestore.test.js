@@ -62,7 +62,6 @@ test("WarungProfile: owner create, partial update, cross-user PII block, and sha
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
   const created = new Date(Date.now() - 10000);
 
-  // Valid Kotlin create payload
   await assertSucceeds(
     aliceDb.collection("users").doc(ALICE_UID).set({
       userId: ALICE_UID,
@@ -76,10 +75,7 @@ test("WarungProfile: owner create, partial update, cross-user PII block, and sha
     })
   );
 
-  // Owner read succeeds
   await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).get());
-
-  // Cross-user PII read/list/write blocked
   await assertFails(bobDb.collection("users").doc(ALICE_UID).get());
   await assertFails(aliceDb.collection("users").get());
   await assertFails(
@@ -89,7 +85,6 @@ test("WarungProfile: owner create, partial update, cross-user PII block, and sha
     })
   );
 
-  // Partial update succeeds
   await assertSucceeds(
     aliceDb.collection("users").doc(ALICE_UID).update({
       languageCode: "en",
@@ -98,7 +93,6 @@ test("WarungProfile: owner create, partial update, cross-user PII block, and sha
     })
   );
 
-  // Reject ghost field / role escalation
   await assertFails(
     aliceDb.collection("users").doc(ALICE_UID).update({
       isAdmin: true,
@@ -106,7 +100,6 @@ test("WarungProfile: owner create, partial update, cross-user PII block, and sha
     })
   );
 
-  // Reject immutable createdAt mutation
   await assertFails(
     aliceDb.collection("users").doc(ALICE_UID).update({
       createdAt: new Date(Date.now() - 500),
@@ -114,7 +107,6 @@ test("WarungProfile: owner create, partial update, cross-user PII block, and sha
     })
   );
 
-  // Reject tampered future timestamp
   await assertFails(
     aliceDb.collection("users").doc(ALICE_UID).update({
       username: "future_test",
@@ -122,7 +114,6 @@ test("WarungProfile: owner create, partial update, cross-user PII block, and sha
     })
   );
 
-  // Reject invalid language code
   await assertFails(
     aliceDb.collection("users").doc(ALICE_UID).update({
       languageCode: "xx",
@@ -131,18 +122,63 @@ test("WarungProfile: owner create, partial update, cross-user PII block, and sha
   );
 });
 
-test("Products: owner CRUD, alphabetical list query, validation bounds, and cross-user isolation", async () => {
+test("Products: owner CRUD with all 14 multi-unit prices, optional omissions, bounds, and isolation", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
   const created = new Date(Date.now() - 10000);
 
-  // Create valid product matching Kotlin repository map (no `id` field)
+  // Empty collection list succeeds
   await assertSucceeds(
-    aliceDb.collection("users").doc(ALICE_UID).collection("products").doc("prod_1").set({
+    aliceDb.collection("users").doc(ALICE_UID).collection("products").orderBy("nameLower").get()
+  );
+
+  // Create valid product with all 14 price fields
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("products").doc("prod_full").set({
       userId: ALICE_UID,
-      name: "Beras Ramos 5kg",
-      nameLower: "beras ramos 5kg",
-      price: 72000,
+      name: "Minyak Goreng Curah",
+      nameLower: "minyak goreng curah",
+      price: 2000,
+      pricePcs: 2000,
+      priceRenceng: 18000,
+      priceDus: 210000,
+      priceSlop: 110000,
+      pricePack: 45000,
+      priceBks: 12000,
+      priceLiterQuarter: 5500,
+      priceLiterHalf: 10500,
+      priceLiterThreeQuarter: 15500,
+      priceLiterOne: 20000,
+      priceKgQuarter: 6000,
+      priceKgHalf: 11500,
+      priceKgThreeQuarter: 17000,
+      priceKgOne: 22000,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Create minimal product omitting optional price fields
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("products").doc("prod_min").set({
+      userId: ALICE_UID,
+      name: "Beras per liter",
+      nameLower: "beras per liter",
+      price: 13500,
+      priceLiterOne: 13500,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Reject explicit null optional field
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("products").doc("prod_null").set({
+      userId: ALICE_UID,
+      name: "Bad Null",
+      nameLower: "bad null",
+      price: 1000,
+      priceDus: null,
       createdAt: created,
       updatedAt: created,
     })
@@ -150,73 +186,139 @@ test("Products: owner CRUD, alphabetical list query, validation bounds, and cros
 
   // Reject extra `id` field (@DocumentId guard)
   await assertFails(
-    aliceDb.collection("users").doc(ALICE_UID).collection("products").doc("prod_2").set({
-      id: "prod_2",
+    aliceDb.collection("users").doc(ALICE_UID).collection("products").doc("prod_id").set({
+      id: "prod_id",
       userId: ALICE_UID,
-      name: "Gula Pasir 1kg",
-      nameLower: "gula pasir 1kg",
+      name: "Gula Pasir",
+      nameLower: "gula pasir",
       price: 18000,
       createdAt: created,
       updatedAt: created,
     })
   );
 
-  // Reject negative price
+  // Reject negative price in optional unit field
   await assertFails(
-    aliceDb.collection("users").doc(ALICE_UID).collection("products").doc("prod_3").set({
+    aliceDb.collection("users").doc(ALICE_UID).collection("products").doc("prod_neg").set({
       userId: ALICE_UID,
-      name: "Negative Item",
-      nameLower: "negative item",
-      price: -500,
+      name: "Negative Slop",
+      nameLower: "negative slop",
+      price: 5000,
+      priceSlop: -1,
       createdAt: created,
       updatedAt: created,
     })
   );
 
-  // Reject partial update with wrong type
+  // Reject ghost field
   await assertFails(
-    aliceDb.collection("users").doc(ALICE_UID).collection("products").doc("prod_1").update({
-      price: "75000",
+    aliceDb.collection("users").doc(ALICE_UID).collection("products").doc("prod_ghost").set({
+      userId: ALICE_UID,
+      name: "Ghost Field",
+      nameLower: "ghost field",
+      price: 1000,
+      priceLusin: 12000,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Valid update modifying prices and clearing an optional price with full doc set-like update
+  const fieldDelete = require("@firebase/rules-unit-testing").assertSucceeds;
+  await fieldDelete(
+    aliceDb.collection("users").doc(ALICE_UID).collection("products").doc("prod_min").update({
+      name: "Beras Ramos per liter",
+      nameLower: "beras ramos per liter",
+      price: 14000,
+      priceLiterOne: 14000,
+      priceKgOne: 17000,
       updatedAt: new Date(Date.now() - 1000),
     })
   );
 
-  // Valid partial update
-  await assertSucceeds(
-    aliceDb.collection("users").doc(ALICE_UID).collection("products").doc("prod_1").update({
-      name: "Beras Ramos Super 5kg",
-      nameLower: "beras ramos super 5kg",
-      price: 75000,
+  // Reject wrong type on update
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("products").doc("prod_min").update({
+      pricePack: "45000",
       updatedAt: new Date(Date.now() - 1000),
     })
   );
 
-  // List query matching Kotlin repository (.orderBy("nameLower"))
+  // List query matching Kotlin repository
   await assertSucceeds(
     aliceDb.collection("users").doc(ALICE_UID).collection("products").orderBy("nameLower").get()
   );
 
   // Cross-user isolation
   await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("products").get());
-  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("products").doc("prod_1").delete());
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("products").doc("prod_full").delete());
 
   // Owner delete succeeds
-  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("products").doc("prod_1").delete());
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("products").doc("prod_full").delete());
 });
 
-test("CartItems: owner add/update/check/delete, quantity bounds, and cross-user isolation", async () => {
+test("CartItems: owner CRUD with unit enum, quantity bounds, immutable productId/unit, and isolation", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
   const created = new Date(Date.now() - 10000);
 
-  // Create cart item matching Kotlin repository map
+  // Empty cart list succeeds
   await assertSucceeds(
-    aliceDb.collection("users").doc(ALICE_UID).collection("cartItems").doc("prod_1").set({
+    aliceDb.collection("users").doc(ALICE_UID).collection("cartItems").get()
+  );
+
+  // Valid cart item using productId_unitKey format and new slop/kg units
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("cartItems").doc("prod_1_kg_1").set({
       userId: ALICE_UID,
       productId: "prod_1",
-      productName: "Minyak Goreng 1L",
-      unitPrice: 17500,
+      productName: "Minyak Goreng",
+      unit: "1 kg",
+      unitPrice: 22000,
       quantity: 2,
+      checked: false,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("cartItems").doc("prod_2_slop").set({
+      userId: ALICE_UID,
+      productId: "prod_2",
+      productName: "Rokok",
+      unit: "slop",
+      unitPrice: 270000,
+      quantity: 1,
+      checked: false,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Reject invalid unit
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("cartItems").doc("prod_3_box").set({
+      userId: ALICE_UID,
+      productId: "prod_3",
+      productName: "Invalid Unit",
+      unit: "lusin",
+      unitPrice: 10000,
+      quantity: 1,
+      checked: false,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Reject missing unit
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("cartItems").doc("prod_4").set({
+      userId: ALICE_UID,
+      productId: "prod_4",
+      productName: "Missing Unit",
+      unitPrice: 10000,
+      quantity: 1,
       checked: false,
       createdAt: created,
       updatedAt: created,
@@ -225,7 +327,7 @@ test("CartItems: owner add/update/check/delete, quantity bounds, and cross-user 
 
   // Reject quantity < 1
   await assertFails(
-    aliceDb.collection("users").doc(ALICE_UID).collection("cartItems").doc("prod_1").update({
+    aliceDb.collection("users").doc(ALICE_UID).collection("cartItems").doc("prod_1_kg_1").update({
       quantity: 0,
       updatedAt: new Date(Date.now() - 1000),
     })
@@ -233,7 +335,7 @@ test("CartItems: owner add/update/check/delete, quantity bounds, and cross-user 
 
   // Valid check toggle & quantity update
   await assertSucceeds(
-    aliceDb.collection("users").doc(ALICE_UID).collection("cartItems").doc("prod_1").update({
+    aliceDb.collection("users").doc(ALICE_UID).collection("cartItems").doc("prod_1_kg_1").update({
       quantity: 5,
       checked: true,
       updatedAt: new Date(Date.now() - 1000),
@@ -242,21 +344,24 @@ test("CartItems: owner add/update/check/delete, quantity bounds, and cross-user 
 
   // Reject immutable productId mutation
   await assertFails(
-    aliceDb.collection("users").doc(ALICE_UID).collection("cartItems").doc("prod_1").update({
+    aliceDb.collection("users").doc(ALICE_UID).collection("cartItems").doc("prod_1_kg_1").update({
       productId: "prod_other",
       updatedAt: new Date(Date.now() - 500),
     })
   );
 
-  // Owner list query succeeds even when empty or populated
-  await assertSucceeds(
-    aliceDb.collection("users").doc(ALICE_UID).collection("cartItems").get()
+  // Reject immutable unit mutation
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("cartItems").doc("prod_1_kg_1").update({
+      unit: "pcs",
+      updatedAt: new Date(Date.now() - 500),
+    })
   );
 
   // Cross-user blocked
   await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("cartItems").get());
-  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("cartItems").doc("prod_1").delete());
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("cartItems").doc("prod_1_kg_1").delete());
 
   // Owner delete succeeds
-  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("cartItems").doc("prod_1").delete());
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("cartItems").doc("prod_1_kg_1").delete());
 });

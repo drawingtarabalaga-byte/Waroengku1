@@ -9,6 +9,7 @@ data class AppStrings(
     val authBenefit1: String,
     val authBenefit2: String,
     val authBenefit3: String,
+    val authBenefitCloud: String,
     val signInWithGoogle: String,
     val signingIn: String,
     val authErrorPrefix: String,
@@ -201,6 +202,7 @@ private val IndonesianStrings = AppStrings(
     authBenefit1 = "Daftar barang tersusun otomatis sesuai abjad",
     authBenefit2 = "Hitung keranjang & tanda belanja dengan cepat",
     authBenefit3 = "Bagikan & cetak struk dengan atau tanpa harga",
+    authBenefitCloud = "Data tersimpan & sinkron otomatis di akun Google Anda",
     signInWithGoogle = "Masuk dengan Google",
     signingIn = "Menghubungkan...",
     authErrorPrefix = "Gagal masuk",
@@ -342,7 +344,7 @@ private val IndonesianStrings = AppStrings(
     btnSignOut = "Keluar Akun",
     btnDeleteAccount = "Hapus Akun",
     signOutTitle = "Keluar dari Akun?",
-    signOutDesc = "Anda bisa masuk kembali kapan saja. Daftar barang dan keranjang Anda tetap tersimpan di HP ini.",
+    signOutDesc = "Anda bisa masuk kembali kapan saja. Seluruh data warung tetap aman tersimpan di akun Google Anda.",
     deleteAccountTitle = "Hapus Akun Permanen?",
     deleteAccountDesc = "Seluruh data profil, daftar barang, dan keranjang Anda akan dihapus permanen dan tidak bisa dikembalikan.",
     deleteAccountConfirm = "Ya, Hapus Akun",
@@ -360,6 +362,7 @@ private val EnglishStrings = AppStrings(
     authBenefit1 = "Product catalog auto-sorted A–Z",
     authBenefit2 = "Instant cart totals & item checkmarks",
     authBenefit3 = "Share & print receipts with or without prices",
+    authBenefitCloud = "Data backed up & synced automatically to your Google account",
     signInWithGoogle = "Sign in with Google",
     signingIn = "Connecting...",
     authErrorPrefix = "Sign-in failed",
@@ -501,7 +504,7 @@ private val EnglishStrings = AppStrings(
     btnSignOut = "Sign Out",
     btnDeleteAccount = "Delete Account",
     signOutTitle = "Sign Out?",
-    signOutDesc = "You can return anytime. Your catalog and cart remain saved on this device.",
+    signOutDesc = "You can return anytime. All your shop data stays safely saved in your Google account.",
     deleteAccountTitle = "Delete Account Permanently?",
     deleteAccountDesc = "All profile details, products, and cart items will be permanently erased.",
     deleteAccountConfirm = "Yes, Delete Account",
@@ -515,6 +518,7 @@ private val EnglishStrings = AppStrings(
 
 private val JavaneseStrings = IndonesianStrings.copy(
     authSubtitle = "Cathet barang, tata rega otomatis, itung kranjang, lan kirim nota warung luwih cepet.",
+    authBenefitCloud = "Data kasimpen & sinkron otomatis ing akun Google panjenengan",
     signInWithGoogle = "Mlebu nganggo Google",
     registerTitle = "Daftar Akun Warung",
     registerSubtitle = "Isi data usaha panjenengan kanggo miwiti nganggo Waroengku.",
@@ -574,6 +578,7 @@ private val JavaneseStrings = IndonesianStrings.copy(
 
 private val SundaneseStrings = IndonesianStrings.copy(
     authSubtitle = "Catet barang, susun harga otomatis, itung karanjang, jeung bagikeun nota warung leuwih gancang.",
+    authBenefitCloud = "Data disimpen & sinkron otomatis di akun Google anjeun",
     signInWithGoogle = "Asup nganggo Google",
     registerTitle = "Daftar Akun Warung",
     registerSubtitle = "Lengkepan data usaha anjeun pikeun ngamimitian nganggo Waroengku.",
@@ -633,6 +638,7 @@ private val SundaneseStrings = IndonesianStrings.copy(
 
 private val MalayStrings = IndonesianStrings.copy(
     authSubtitle = "Rekod barang, susun harga automatik, kira bakul, dan kongsi resit kedai dengan lebih pantas.",
+    authBenefitCloud = "Data disimpan & disegerakkan secara automatik ke akaun Google anda",
     signInWithGoogle = "Log masuk dengan Google",
     registerTitle = "Daftar Akaun Kedai",
     registerSubtitle = "Lengkapkan maklumat perniagaan anda untuk mula menggunakan Waroengku.",

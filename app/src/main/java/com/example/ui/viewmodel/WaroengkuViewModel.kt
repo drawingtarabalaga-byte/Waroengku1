@@ -2,14 +2,19 @@ package com.example.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.firebase.OperationType
+import com.example.data.firebase.handleFirestoreError
 import com.example.data.model.CartItem
 import com.example.data.model.PriceUnit
 import com.example.data.model.Product
 import com.example.data.model.ProductPrices
 import com.example.data.model.UiState
 import com.example.data.model.WarungProfile
+import com.example.data.repository.DeleteAccountResult
 import com.example.data.repository.WaroengkuRepository
 import com.example.util.formatQuantityWithUnit
+import com.google.firebase.firestore.FirebaseFirestoreException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -24,13 +29,20 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class WaroengkuViewModel(
-    private val repository: WaroengkuRepository
+    private val repository: WaroengkuRepository,
+    private val currentUserId: String
 ) : ViewModel() {
 
-    val profileState: StateFlow<UiState<WarungProfile?>> = repository.observeProfile()
+    val profileState: StateFlow<UiState<WarungProfile?>> = repository.observeProfile(currentUserId)
         .map<WarungProfile?, UiState<WarungProfile?>> { UiState.Success(it) }
         .catch { error ->
-            emit(UiState.Error(error.message ?: "Failed to load profile"))
+            val firestoreError = generateSequence(error) { it.cause }
+                .filterIsInstance<FirebaseFirestoreException>()
+                .firstOrNull()
+            if (firestoreError == null && error is CancellationException) throw error
+            val rootError = firestoreError ?: error
+            handleFirestoreError(rootError, OperationType.GET, "users/$currentUserId")
+            emit(UiState.Error(rootError.message ?: "Failed to load profile"))
         }
         .stateIn(
             scope = viewModelScope,
@@ -38,10 +50,16 @@ class WaroengkuViewModel(
             initialValue = UiState.Loading
         )
 
-    val productsState: StateFlow<UiState<List<Product>>> = repository.observeProducts()
+    val productsState: StateFlow<UiState<List<Product>>> = repository.observeProducts(currentUserId)
         .map<List<Product>, UiState<List<Product>>> { UiState.Success(it) }
         .catch { error ->
-            emit(UiState.Error(error.message ?: "Failed to load products"))
+            val firestoreError = generateSequence(error) { it.cause }
+                .filterIsInstance<FirebaseFirestoreException>()
+                .firstOrNull()
+            if (firestoreError == null && error is CancellationException) throw error
+            val rootError = firestoreError ?: error
+            handleFirestoreError(rootError, OperationType.LIST, "users/$currentUserId/products")
+            emit(UiState.Error(rootError.message ?: "Failed to load products"))
         }
         .stateIn(
             scope = viewModelScope,
@@ -49,10 +67,16 @@ class WaroengkuViewModel(
             initialValue = UiState.Loading
         )
 
-    val cartState: StateFlow<UiState<List<CartItem>>> = repository.observeCart()
+    val cartState: StateFlow<UiState<List<CartItem>>> = repository.observeCart(currentUserId)
         .map<List<CartItem>, UiState<List<CartItem>>> { UiState.Success(it) }
         .catch { error ->
-            emit(UiState.Error(error.message ?: "Failed to load cart"))
+            val firestoreError = generateSequence(error) { it.cause }
+                .filterIsInstance<FirebaseFirestoreException>()
+                .firstOrNull()
+            if (firestoreError == null && error is CancellationException) throw error
+            val rootError = firestoreError ?: error
+            handleFirestoreError(rootError, OperationType.LIST, "users/$currentUserId/cartItems")
+            emit(UiState.Error(rootError.message ?: "Failed to load cart"))
         }
         .stateIn(
             scope = viewModelScope,
@@ -84,16 +108,34 @@ class WaroengkuViewModel(
         _searchQuery.value = query
     }
 
+    suspend fun ensureCloudCatalogInitialized(
+        fallbackLanguageCode: String,
+        fallbackDarkTheme: Boolean
+    ): Result<Boolean> = repository.ensureCloudCatalogInitialized(
+        userId = currentUserId,
+        fallbackLanguageCode = fallbackLanguageCode,
+        fallbackDarkTheme = fallbackDarkTheme
+    )
+
     fun registerProfile(
         username: String,
         businessName: String,
         phoneNumber: String,
+        languageCode: String,
+        darkTheme: Boolean,
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
         viewModelScope.launch {
             _isSaving.value = true
-            val result = repository.saveProfile(username, businessName, phoneNumber)
+            val result = repository.saveProfile(
+                userId = currentUserId,
+                username = username,
+                businessName = businessName,
+                phoneNumber = phoneNumber,
+                languageCode = languageCode,
+                darkTheme = darkTheme
+            )
             _isSaving.value = false
             result.onSuccess { onSuccess() }
                 .onFailure { onError(it.localizedMessage ?: "Gagal menyimpan profil") }
@@ -110,7 +152,12 @@ class WaroengkuViewModel(
     ) {
         viewModelScope.launch {
             _isSaving.value = true
-            val result = repository.saveProfile(username, businessName, phoneNumber)
+            val result = repository.saveProfile(
+                userId = currentUserId,
+                username = username,
+                businessName = businessName,
+                phoneNumber = phoneNumber
+            )
             _isSaving.value = false
             result.onSuccess {
                 _events.tryEmit(UiEvent.Message(successMsg))
@@ -121,7 +168,11 @@ class WaroengkuViewModel(
         }
     }
 
-    suspend fun seedDefaultCatalogOnce(): Result<Unit> = repository.seedDefaultCatalogOnce()
+    fun syncPreferences(languageCode: String? = null, darkTheme: Boolean? = null) {
+        viewModelScope.launch {
+            repository.updatePreferences(currentUserId, languageCode, darkTheme)
+        }
+    }
 
     fun addProduct(
         name: String,
@@ -131,7 +182,7 @@ class WaroengkuViewModel(
     ) {
         viewModelScope.launch {
             _isSaving.value = true
-            val result = repository.addProduct(name, prices)
+            val result = repository.addProduct(currentUserId, name, prices)
             _isSaving.value = false
             result.onSuccess {
                 _events.tryEmit(UiEvent.Message(successMsg))
@@ -151,7 +202,7 @@ class WaroengkuViewModel(
     ) {
         viewModelScope.launch {
             _isSaving.value = true
-            val result = repository.updateProduct(productId, name, prices)
+            val result = repository.updateProduct(currentUserId, productId, name, prices)
             _isSaving.value = false
             result.onSuccess {
                 _events.tryEmit(UiEvent.Message(successMsg))
@@ -164,7 +215,7 @@ class WaroengkuViewModel(
 
     fun deleteProduct(productId: String, successMsg: String) {
         viewModelScope.launch {
-            val result = repository.deleteProduct(productId)
+            val result = repository.deleteProduct(currentUserId, productId)
             result.onSuccess {
                 _events.tryEmit(UiEvent.Message(successMsg))
             }.onFailure {
@@ -181,7 +232,7 @@ class WaroengkuViewModel(
         addedMsgSuffix: String
     ) {
         viewModelScope.launch {
-            val result = repository.addOrIncrementCartItem(product, unit, unitPrice, quantity)
+            val result = repository.addOrIncrementCartItem(currentUserId, product, unit, unitPrice, quantity)
             result.onSuccess {
                 val qtyLabel = formatQuantityWithUnit(quantity, unit)
                 _events.tryEmit(UiEvent.Message("${product.name} ($qtyLabel) $addedMsgSuffix"))
@@ -193,38 +244,39 @@ class WaroengkuViewModel(
 
     fun updateCartQuantity(cartItemId: String, newQuantity: Long) {
         viewModelScope.launch {
-            repository.updateCartItemQuantity(cartItemId, newQuantity)
+            repository.updateCartItemQuantity(currentUserId, cartItemId, newQuantity)
         }
     }
 
     fun toggleCartChecked(item: CartItem) {
         viewModelScope.launch {
-            repository.toggleCartItemChecked(item.id, !item.checked)
+            repository.toggleCartItemChecked(currentUserId, item.id, !item.checked)
         }
     }
 
     fun setAllCartChecked(checked: Boolean, successMsg: String) {
         viewModelScope.launch {
-            repository.setAllCartItemsChecked(checked)
+            repository.setAllCartItemsChecked(currentUserId, checked)
                 .onSuccess { _events.tryEmit(UiEvent.Message(successMsg)) }
         }
     }
 
     fun removeFromCart(cartItemId: String, successMsg: String) {
         viewModelScope.launch {
-            repository.deleteCartItem(cartItemId)
+            repository.deleteCartItem(currentUserId, cartItemId)
                 .onSuccess { _events.tryEmit(UiEvent.Message(successMsg)) }
         }
     }
 
     fun clearCart(successMsg: String) {
         viewModelScope.launch {
-            repository.clearCart()
+            repository.clearCart(currentUserId)
                 .onSuccess { _events.tryEmit(UiEvent.Message(successMsg)) }
         }
     }
 
-    suspend fun deleteAllUserData(): Result<Unit> = repository.deleteAllUserData()
+    suspend fun deleteAllUserData(): DeleteAccountResult =
+        repository.deleteAllUserData(currentUserId)
 
     sealed interface UiEvent {
         data class Message(val text: String) : UiEvent

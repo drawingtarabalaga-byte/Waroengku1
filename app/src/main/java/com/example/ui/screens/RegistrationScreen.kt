@@ -128,7 +128,7 @@ fun RegistrationScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            if (existingProfile != null) {
+            if (existingProfile != null && existingProfile.businessName.isNotBlank() && existingProfile.phoneNumber.isNotBlank()) {
                 Spacer(modifier = Modifier.height(14.dp))
                 OutlinedButton(
                     onClick = onResumeExisting,

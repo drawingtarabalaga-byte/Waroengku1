@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.AppLanguage
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.waroengkuDataStore: DataStore<Preferences> by preferencesDataStore(name = "waroengku_prefs")
@@ -16,8 +17,6 @@ private val Context.waroengkuDataStore: DataStore<Preferences> by preferencesDat
 class UserPreferencesStore(private val context: Context) {
     private val keyLanguage = stringPreferencesKey("language_code")
     private val keyDarkTheme = booleanPreferencesKey("dark_theme")
-    private val keyLoggedIn = booleanPreferencesKey("is_logged_in")
-    private val keyCatalogSeededV1 = booleanPreferencesKey("default_catalog_seeded_v1")
 
     val language: Flow<AppLanguage> = context.waroengkuDataStore.data.map { prefs ->
         AppLanguage.fromCode(prefs[keyLanguage])
@@ -27,12 +26,15 @@ class UserPreferencesStore(private val context: Context) {
         prefs[keyDarkTheme] ?: false
     }
 
-    val isLoggedIn: Flow<Boolean> = context.waroengkuDataStore.data.map { prefs ->
-        prefs[keyLoggedIn] ?: false
-    }
+    private fun cloudInitKey(uid: String) = booleanPreferencesKey("cloud_initialized_$uid")
 
-    val isDefaultCatalogSeededV1: Flow<Boolean> = context.waroengkuDataStore.data.map { prefs ->
-        prefs[keyCatalogSeededV1] ?: false
+    suspend fun isCloudInitialized(uid: String): Boolean =
+        context.waroengkuDataStore.data.first()[cloudInitKey(uid)] ?: false
+
+    suspend fun markCloudInitialized(uid: String) {
+        context.waroengkuDataStore.edit { prefs ->
+            prefs[cloudInitKey(uid)] = true
+        }
     }
 
     suspend fun setLanguage(language: AppLanguage) {
@@ -44,18 +46,6 @@ class UserPreferencesStore(private val context: Context) {
     suspend fun setDarkTheme(enabled: Boolean) {
         context.waroengkuDataStore.edit { prefs ->
             prefs[keyDarkTheme] = enabled
-        }
-    }
-
-    suspend fun setLoggedIn(loggedIn: Boolean) {
-        context.waroengkuDataStore.edit { prefs ->
-            prefs[keyLoggedIn] = loggedIn
-        }
-    }
-
-    suspend fun markDefaultCatalogSeededV1() {
-        context.waroengkuDataStore.edit { prefs ->
-            prefs[keyCatalogSeededV1] = true
         }
     }
 }

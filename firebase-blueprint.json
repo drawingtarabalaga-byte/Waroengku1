@@ -2,7 +2,7 @@
   "entities": {
     "WarungProfile": {
       "title": "WarungProfile",
-      "description": "User account and warung business metadata stored per authenticated user.",
+      "description": "User account and warung business metadata stored per authenticated Google user.",
       "type": "object",
       "properties": {
         "userId": {
@@ -45,7 +45,7 @@
     },
     "Product": {
       "title": "Product",
-      "description": "A catalog product item in the user's warung inventory.",
+      "description": "A catalog product item in the user's warung inventory with multi-unit pricing.",
       "type": "object",
       "properties": {
         "userId": {
@@ -62,8 +62,22 @@
         },
         "price": {
           "type": "integer",
-          "description": "Unit price in Rupiah (0 to 1,000,000,000)."
+          "description": "Primary unit price in Rupiah (0 to 1,000,000,000)."
         },
+        "pricePcs": { "type": "integer", "description": "Optional price per pcs." },
+        "priceRenceng": { "type": "integer", "description": "Optional price per renceng." },
+        "priceDus": { "type": "integer", "description": "Optional price per dus." },
+        "priceSlop": { "type": "integer", "description": "Optional price per slop." },
+        "pricePack": { "type": "integer", "description": "Optional price per pack." },
+        "priceBks": { "type": "integer", "description": "Optional price per bks (bungkus)." },
+        "priceLiterQuarter": { "type": "integer", "description": "Optional price per 1/4 liter." },
+        "priceLiterHalf": { "type": "integer", "description": "Optional price per 1/2 liter." },
+        "priceLiterThreeQuarter": { "type": "integer", "description": "Optional price per 3/4 liter." },
+        "priceLiterOne": { "type": "integer", "description": "Optional price per 1 liter." },
+        "priceKgQuarter": { "type": "integer", "description": "Optional price per 1/4 kg." },
+        "priceKgHalf": { "type": "integer", "description": "Optional price per 1/2 kg." },
+        "priceKgThreeQuarter": { "type": "integer", "description": "Optional price per 3/4 kg." },
+        "priceKgOne": { "type": "integer", "description": "Optional price per 1 kg." },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -79,7 +93,7 @@
     },
     "CartItem": {
       "title": "CartItem",
-      "description": "An item added to the user's active shopping cart.",
+      "description": "An item added to the user's active shopping cart with selected unit.",
       "type": "object",
       "properties": {
         "userId": {
@@ -93,6 +107,15 @@
         "productName": {
           "type": "string",
           "description": "Snapshot of product name (1 to 100 characters)."
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "pcs", "renceng", "dus", "slop", "pack", "bks",
+            "1/4 liter", "1/2 liter", "3/4 liter", "1 liter",
+            "1/4 kg", "1/2 kg", "3/4 kg", "1 kg"
+          ],
+          "description": "Selected pricing unit for this cart row."
         },
         "unitPrice": {
           "type": "integer",
@@ -117,7 +140,7 @@
           "description": "Server update timestamp written via FieldValue.serverTimestamp()."
         }
       },
-      "required": ["userId", "productId", "productName", "unitPrice", "quantity", "checked", "createdAt", "updatedAt"]
+      "required": ["userId", "productId", "productName", "unit", "unitPrice", "quantity", "checked", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -127,11 +150,11 @@
     },
     "/users/{userId}/products/{productId}": {
       "schema": { "$ref": "Product" },
-      "description": "User's private product catalog sorted alphabetically."
+      "description": "User's private product catalog sorted alphabetically with multi-unit prices."
     },
     "/users/{userId}/cartItems/{cartItemId}": {
       "schema": { "$ref": "CartItem" },
-      "description": "User's active shopping cart items with check states."
+      "description": "User's active shopping cart items keyed by productId and unit."
     }
   }
 }

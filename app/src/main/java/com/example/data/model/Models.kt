@@ -101,10 +101,12 @@ sealed interface UiState<out T> {
 }
 
 data class WarungProfile(
-    val id: String = "local_owner",
+    val id: String = "",
     val username: String = "",
     val businessName: String = "",
     val phoneNumber: String = "",
+    val languageCode: String? = null,
+    val darkTheme: Boolean? = null,
     val createdAtMillis: Long = System.currentTimeMillis(),
     val updatedAtMillis: Long = System.currentTimeMillis()
 )

@@ -14,6 +14,9 @@ interface WaroengkuDao {
     @Query("SELECT * FROM warung_profile WHERE id = 'local_owner' LIMIT 1")
     fun observeProfile(): Flow<WarungProfileEntity?>
 
+    @Query("SELECT * FROM warung_profile WHERE id = 'local_owner' LIMIT 1")
+    suspend fun getProfileOnce(): WarungProfileEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertProfile(profile: WarungProfileEntity)
 
@@ -23,6 +26,9 @@ interface WaroengkuDao {
     // Products (sorted A-Z case-insensitive)
     @Query("SELECT * FROM products ORDER BY nameLower ASC")
     fun observeProducts(): Flow<List<ProductEntity>>
+
+    @Query("SELECT * FROM products ORDER BY nameLower ASC")
+    suspend fun getProductsOnce(): List<ProductEntity>
 
     @Query("SELECT nameLower FROM products")
     suspend fun getAllProductNamesLower(): List<String>
@@ -74,6 +80,9 @@ interface WaroengkuDao {
     // Cart Items
     @Query("SELECT * FROM cart_items ORDER BY LOWER(productName) ASC, unit ASC")
     fun observeCart(): Flow<List<CartItemEntity>>
+
+    @Query("SELECT * FROM cart_items ORDER BY LOWER(productName) ASC, unit ASC")
+    suspend fun getCartOnce(): List<CartItemEntity>
 
     @Query("SELECT * FROM cart_items WHERE id = :id LIMIT 1")
     suspend fun getCartItemById(id: String): CartItemEntity?
