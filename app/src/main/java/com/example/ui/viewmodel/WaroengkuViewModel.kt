@@ -15,6 +15,7 @@ import com.example.data.repository.WaroengkuRepository
 import com.example.util.formatQuantityWithUnit
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -24,7 +25,9 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -33,22 +36,33 @@ class WaroengkuViewModel(
     private val currentUserId: String
 ) : ViewModel() {
 
-    val profileState: StateFlow<UiState<WarungProfile?>> = repository.observeProfile(currentUserId)
-        .map<WarungProfile?, UiState<WarungProfile?>> { UiState.Success(it) }
-        .catch { error ->
-            val firestoreError = generateSequence(error) { it.cause }
-                .filterIsInstance<FirebaseFirestoreException>()
-                .firstOrNull()
-            if (firestoreError == null && error is CancellationException) throw error
-            val rootError = firestoreError ?: error
-            handleFirestoreError(rootError, OperationType.GET, "users/$currentUserId")
-            emit(UiState.Error(rootError.message ?: "Failed to load profile"))
+    private val _profileRetry = MutableStateFlow(0)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val profileState: StateFlow<UiState<WarungProfile?>> = _profileRetry
+        .flatMapLatest {
+            repository.observeProfile(currentUserId)
+                .map<WarungProfile?, UiState<WarungProfile?>> { UiState.Success(it) }
+                .onStart { emit(UiState.Loading) }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    val rootError = firestoreError ?: error
+                    handleFirestoreError(rootError, OperationType.GET, "users/$currentUserId")
+                    emit(UiState.Error(rootError.message ?: "Failed to load profile"))
+                }
         }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
             initialValue = UiState.Loading
         )
+
+    fun retryProfileLoad() {
+        _profileRetry.value += 1
+    }
 
     val productsState: StateFlow<UiState<List<Product>>> = repository.observeProducts(currentUserId)
         .map<List<Product>, UiState<List<Product>>> { UiState.Success(it) }

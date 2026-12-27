@@ -6,6 +6,7 @@ import android.content.ContextWrapper
 import android.util.Log
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.ClearCredentialException
 import androidx.credentials.exceptions.GetCredentialCancellationException
@@ -18,6 +19,7 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
@@ -48,6 +50,13 @@ internal fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
     awaitClose { removeAuthStateListener(listener) }
 }
 
+private fun isConfigOrServerCancelError(message: String?): Boolean {
+    if (message.isNullOrBlank()) return false
+    val lower = message.lowercase()
+    val configSignals = listOf("28444", "developer", "10:", "16:", "sha", "certificate", "mismatch", "reauth", "unconfigured", "network")
+    return configSignals.any { lower.contains(it) }
+}
+
 suspend fun attemptAutoSignIn(
     context: Context,
     auth: FirebaseAuth = Firebase.auth
@@ -71,9 +80,13 @@ suspend fun attemptAutoSignIn(
             request = request
         )
         val credential = response.credential
-        val googleIdTokenCredential = GoogleIdTokenCredential.createFrom(credential.data)
-        val firebaseCredential = GoogleAuthProvider.getCredential(googleIdTokenCredential.idToken, null)
-        auth.signInWithCredential(firebaseCredential).await()
+        if (credential is CustomCredential &&
+            credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+        ) {
+            val googleIdTokenCredential = GoogleIdTokenCredential.createFrom(credential.data)
+            val firebaseCredential = GoogleAuthProvider.getCredential(googleIdTokenCredential.idToken, null)
+            auth.signInWithCredential(firebaseCredential).await()
+        }
     } catch (e: CancellationException) {
         throw e
     } catch (_: GetCredentialCancellationException) {
@@ -111,22 +124,37 @@ suspend fun signInWithGoogleButton(
             request = request
         )
         val credential = response.credential
-        val googleIdTokenCredential = GoogleIdTokenCredential.createFrom(credential.data)
-        val firebaseCredential = GoogleAuthProvider.getCredential(googleIdTokenCredential.idToken, null)
-        auth.signInWithCredential(firebaseCredential).await()
+        if (credential is CustomCredential &&
+            credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+        ) {
+            val googleIdTokenCredential = GoogleIdTokenCredential.createFrom(credential.data)
+            val firebaseCredential = GoogleAuthProvider.getCredential(googleIdTokenCredential.idToken, null)
+            auth.signInWithCredential(firebaseCredential).await()
+        } else {
+            Log.e(TAG, "Unexpected credential type: ${credential.type}")
+            onError("Tipe kredensial Google tidak didukung (${credential.type}).")
+        }
     } catch (e: CancellationException) {
         throw e
-    } catch (_: GetCredentialCancellationException) {
-        // User dismissed the Google account picker
+    } catch (e: GetCredentialCancellationException) {
+        Log.w(TAG, "GetCredentialCancellationException: ${e.message}", e)
+        if (isConfigOrServerCancelError(e.message)) {
+            onError("${e.message} (Periksa SHA-1 keystore & google-services.json)")
+        }
+        // Otherwise user dismissed the Google account picker
     } catch (e: NoCredentialException) {
         Log.w(TAG, "No Google credential available", e)
-        onError(e.localizedMessage ?: "No Google account found on this device")
+        onError(e.localizedMessage ?: "Tidak ada akun Google yang tersedia di perangkat ini.")
     } catch (e: GoogleIdTokenParsingException) {
         Log.e(TAG, "Invalid Google ID token", e)
-        onError(e.localizedMessage ?: "Invalid Google account token")
+        onError(e.localizedMessage ?: "Token akun Google tidak valid.")
     } catch (e: GetCredentialException) {
-        Log.e(TAG, "CredentialManager error", e)
-        onError(e.localizedMessage ?: "Google Sign-In failed")
+        Log.e(TAG, "CredentialManager error: ${e.type} - ${e.message}", e)
+        val msg = e.localizedMessage ?: e.type
+        onError(if (isConfigOrServerCancelError(msg)) "$msg (Periksa SHA-1 keystore & google-services.json)" else msg)
+    } catch (e: FirebaseAuthException) {
+        Log.e(TAG, "FirebaseAuth error: ${e.errorCode} - ${e.message}", e)
+        onError("[${e.errorCode}] ${e.localizedMessage ?: "Autentikasi Firebase gagal"}")
     } catch (e: Exception) {
         Log.e(TAG, "Firebase Google sign-in error", e)
         onError(e.localizedMessage ?: "Google Sign-In failed")
