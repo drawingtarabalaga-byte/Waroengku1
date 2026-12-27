@@ -145,6 +145,9 @@ test("Products: owner CRUD with all 14 multi-unit prices, optional omissions, bo
       priceSlop: 110000,
       pricePack: 45000,
       priceBks: 12000,
+      priceHet: 3500,
+      priceGantung: 15000,
+      priceKarung: 320000,
       priceLiterQuarter: 5500,
       priceLiterHalf: 10500,
       priceLiterThreeQuarter: 15500,
@@ -289,6 +292,48 @@ test("CartItems: owner CRUD with unit enum, quantity bounds, immutable productId
       productName: "Rokok",
       unit: "slop",
       unitPrice: 270000,
+      quantity: 1,
+      checked: false,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("cartItems").doc("prod_5_karung").set({
+      userId: ALICE_UID,
+      productId: "prod_5",
+      productName: "Beras 25kg",
+      unit: "karung",
+      unitPrice: 320000,
+      quantity: 1,
+      checked: false,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("cartItems").doc("prod_6_het").set({
+      userId: ALICE_UID,
+      productId: "prod_6",
+      productName: "Mixagrip",
+      unit: "het",
+      unitPrice: 4000,
+      quantity: 2,
+      checked: false,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("cartItems").doc("prod_7_gantung").set({
+      userId: ALICE_UID,
+      productId: "prod_7",
+      productName: "Kopi Sachet",
+      unit: "gantung",
+      unitPrice: 18000,
       quantity: 1,
       checked: false,
       createdAt: created,

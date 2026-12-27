@@ -70,6 +70,9 @@
         "priceSlop": { "type": "integer", "description": "Optional price per slop." },
         "pricePack": { "type": "integer", "description": "Optional price per pack." },
         "priceBks": { "type": "integer", "description": "Optional price per bks (bungkus)." },
+        "priceHet": { "type": "integer", "description": "Optional price per het." },
+        "priceGantung": { "type": "integer", "description": "Optional price per gantung." },
+        "priceKarung": { "type": "integer", "description": "Optional price per karung." },
         "priceLiterQuarter": { "type": "integer", "description": "Optional price per 1/4 liter." },
         "priceLiterHalf": { "type": "integer", "description": "Optional price per 1/2 liter." },
         "priceLiterThreeQuarter": { "type": "integer", "description": "Optional price per 3/4 liter." },
@@ -112,6 +115,7 @@
           "type": "string",
           "enum": [
             "pcs", "renceng", "dus", "slop", "pack", "bks",
+            "het", "gantung", "karung",
             "1/4 liter", "1/2 liter", "3/4 liter", "1 liter",
             "1/4 kg", "1/2 kg", "3/4 kg", "1 kg"
           ],

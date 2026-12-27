@@ -30,6 +30,9 @@ enum class PriceUnit(
     SLOP("slop", "slop", PriceUnitCategory.UNIT),
     PACK("pack", "pack", PriceUnitCategory.UNIT),
     BKS("bks", "bks", PriceUnitCategory.UNIT),
+    HET("het", "het", PriceUnitCategory.UNIT),
+    GANTUNG("gantung", "gantung", PriceUnitCategory.UNIT),
+    KARUNG("karung", "karung", PriceUnitCategory.UNIT),
     LITER_1_4("1/4 liter", "liter_1_4", PriceUnitCategory.LITER),
     LITER_1_2("1/2 liter", "liter_1_2", PriceUnitCategory.LITER),
     LITER_3_4("3/4 liter", "liter_3_4", PriceUnitCategory.LITER),
@@ -52,6 +55,9 @@ data class ProductPrices(
     val slop: Long? = null,
     val pack: Long? = null,
     val bks: Long? = null,
+    val het: Long? = null,
+    val gantung: Long? = null,
+    val karung: Long? = null,
     val literQuarter: Long? = null,
     val literHalf: Long? = null,
     val literThreeQuarter: Long? = null,
@@ -72,7 +78,7 @@ data class ProductPrices(
         kgQuarter != null || kgHalf != null || kgThreeQuarter != null || kgOne != null
 
     private fun allValues(): List<Long?> = listOf(
-        pcs, renceng, dus, slop, pack, bks,
+        pcs, renceng, dus, slop, pack, bks, het, gantung, karung,
         literQuarter, literHalf, literThreeQuarter, literOne,
         kgQuarter, kgHalf, kgThreeQuarter, kgOne
     )
@@ -122,6 +128,9 @@ data class Product(
     val priceSlop: Long? = null,
     val pricePack: Long? = null,
     val priceBks: Long? = null,
+    val priceHet: Long? = null,
+    val priceGantung: Long? = null,
+    val priceKarung: Long? = null,
     val priceLiterQuarter: Long? = null,
     val priceLiterHalf: Long? = null,
     val priceLiterThreeQuarter: Long? = null,
@@ -140,6 +149,9 @@ data class Product(
         slop = priceSlop,
         pack = pricePack,
         bks = priceBks,
+        het = priceHet,
+        gantung = priceGantung,
+        karung = priceKarung,
         literQuarter = priceLiterQuarter,
         literHalf = priceLiterHalf,
         literThreeQuarter = priceLiterThreeQuarter,
@@ -157,6 +169,9 @@ data class Product(
         priceSlop?.let { add(PriceUnit.SLOP to it) }
         pricePack?.let { add(PriceUnit.PACK to it) }
         priceBks?.let { add(PriceUnit.BKS to it) }
+        priceHet?.let { add(PriceUnit.HET to it) }
+        priceGantung?.let { add(PriceUnit.GANTUNG to it) }
+        priceKarung?.let { add(PriceUnit.KARUNG to it) }
         priceLiterQuarter?.let { add(PriceUnit.LITER_1_4 to it) }
         priceLiterHalf?.let { add(PriceUnit.LITER_1_2 to it) }
         priceLiterThreeQuarter?.let { add(PriceUnit.LITER_3_4 to it) }
@@ -178,6 +193,9 @@ data class Product(
         PriceUnit.SLOP -> priceSlop
         PriceUnit.PACK -> pricePack
         PriceUnit.BKS -> priceBks
+        PriceUnit.HET -> priceHet
+        PriceUnit.GANTUNG -> priceGantung
+        PriceUnit.KARUNG -> priceKarung
         PriceUnit.LITER_1_4 -> priceLiterQuarter
         PriceUnit.LITER_1_2 -> priceLiterHalf
         PriceUnit.LITER_3_4 -> priceLiterThreeQuarter

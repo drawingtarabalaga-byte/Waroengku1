@@ -597,6 +597,7 @@ private fun MainWaroengkuScaffold(
 
                         AppTab.CATALOG -> CatalogScreen(
                             strings = strings,
+                            language = currentLanguage,
                             allProducts = allProducts,
                             filteredProducts = filteredProducts,
                             searchQuery = searchQuery,
@@ -604,7 +605,8 @@ private fun MainWaroengkuScaffold(
                             onAddToCart = onAddToCart,
                             onUpdateProduct = onUpdateProduct,
                             onDeleteProduct = onDeleteProduct,
-                            onNavigateToCreate = { currentTab = AppTab.CREATE }
+                            onNavigateToCreate = { currentTab = AppTab.CREATE },
+                            onShowMessage = onShowMessage
                         )
 
                         AppTab.CART -> CartScreen(

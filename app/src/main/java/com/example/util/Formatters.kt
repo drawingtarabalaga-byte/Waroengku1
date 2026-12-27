@@ -35,7 +35,10 @@ fun formatQuantityWithUnit(quantity: Long, unit: PriceUnit): String = when (unit
     PriceUnit.DUS,
     PriceUnit.SLOP,
     PriceUnit.PACK,
-    PriceUnit.BKS -> "$quantity ${unit.code}"
+    PriceUnit.BKS,
+    PriceUnit.HET,
+    PriceUnit.GANTUNG,
+    PriceUnit.KARUNG -> "$quantity ${unit.code}"
     PriceUnit.LITER_1 -> "$quantity liter"
     PriceUnit.KG_1 -> "$quantity kg"
     PriceUnit.LITER_1_4,

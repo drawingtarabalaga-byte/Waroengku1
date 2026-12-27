@@ -56,6 +56,9 @@ class PriceFormState(initial: ProductPrices = ProductPrices()) {
     var slopRaw by mutableStateOf(initial.slop?.toString() ?: "")
     var packRaw by mutableStateOf(initial.pack?.toString() ?: "")
     var bksRaw by mutableStateOf(initial.bks?.toString() ?: "")
+    var hetRaw by mutableStateOf(initial.het?.toString() ?: "")
+    var gantungRaw by mutableStateOf(initial.gantung?.toString() ?: "")
+    var karungRaw by mutableStateOf(initial.karung?.toString() ?: "")
 
     var literQuarterRaw by mutableStateOf(initial.literQuarter?.toString() ?: "")
     var literHalfRaw by mutableStateOf(initial.literHalf?.toString() ?: "")
@@ -85,6 +88,9 @@ class PriceFormState(initial: ProductPrices = ProductPrices()) {
         slopRaw = ""
         packRaw = ""
         bksRaw = ""
+        hetRaw = ""
+        gantungRaw = ""
+        karungRaw = ""
         literQuarterRaw = ""
         literHalfRaw = ""
         literThreeQuarterRaw = ""
@@ -104,7 +110,7 @@ class PriceFormState(initial: ProductPrices = ProductPrices()) {
 
     fun parseAndValidate(strings: AppStrings): ParseResult {
         val rawFields = listOf(
-            pcsRaw, rencengRaw, dusRaw, slopRaw, packRaw, bksRaw,
+            pcsRaw, rencengRaw, dusRaw, slopRaw, packRaw, bksRaw, hetRaw, gantungRaw, karungRaw,
             literQuarterRaw, literHalfRaw, literThreeQuarterRaw, literOneRaw,
             kgQuarterRaw, kgHalfRaw, kgThreeQuarterRaw, kgOneRaw
         )
@@ -127,14 +133,17 @@ class PriceFormState(initial: ProductPrices = ProductPrices()) {
             slop = values[3],
             pack = values[4],
             bks = values[5],
-            literQuarter = values[6],
-            literHalf = values[7],
-            literThreeQuarter = values[8],
-            literOne = values[9],
-            kgQuarter = values[10],
-            kgHalf = values[11],
-            kgThreeQuarter = values[12],
-            kgOne = values[13]
+            het = values[6],
+            gantung = values[7],
+            karung = values[8],
+            literQuarter = values[9],
+            literHalf = values[10],
+            literThreeQuarter = values[11],
+            literOne = values[12],
+            kgQuarter = values[13],
+            kgHalf = values[14],
+            kgThreeQuarter = values[15],
+            kgOne = values[16]
         )
         return if (!prices.hasAnyPrice()) {
             ParseResult.Invalid(strings.errAtLeastOnePrice)
@@ -243,6 +252,48 @@ fun MultiUnitPriceFieldsSection(
             imeAction = ImeAction.Next,
             onDone = null,
             testTag = "${tagPrefix}_price_bks_input"
+        )
+
+        UnitPriceTextField(
+            value = state.hetRaw,
+            onValueChange = {
+                state.hetRaw = sanitizeDigitsOnly(it).take(10)
+                onAnyChange()
+            },
+            label = strings.labelPriceHet,
+            placeholder = strings.optionalHint,
+            isError = hasError,
+            imeAction = ImeAction.Next,
+            onDone = null,
+            testTag = "${tagPrefix}_price_het_input"
+        )
+
+        UnitPriceTextField(
+            value = state.gantungRaw,
+            onValueChange = {
+                state.gantungRaw = sanitizeDigitsOnly(it).take(10)
+                onAnyChange()
+            },
+            label = strings.labelPriceGantung,
+            placeholder = strings.optionalHint,
+            isError = hasError,
+            imeAction = ImeAction.Next,
+            onDone = null,
+            testTag = "${tagPrefix}_price_gantung_input"
+        )
+
+        UnitPriceTextField(
+            value = state.karungRaw,
+            onValueChange = {
+                state.karungRaw = sanitizeDigitsOnly(it).take(10)
+                onAnyChange()
+            },
+            label = strings.labelPriceKarung,
+            placeholder = strings.optionalHint,
+            isError = hasError,
+            imeAction = ImeAction.Next,
+            onDone = null,
+            testTag = "${tagPrefix}_price_karung_input"
         )
 
         // Expandable Per Liter section (1/4, 1/2, 3/4, 1 liter)

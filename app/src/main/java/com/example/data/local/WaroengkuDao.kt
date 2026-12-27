@@ -43,6 +43,7 @@ interface WaroengkuDao {
         "UPDATE products SET name = :name, nameLower = :nameLower, price = :price, " +
             "pricePcs = :pricePcs, priceRenceng = :priceRenceng, priceDus = :priceDus, " +
             "priceSlop = :priceSlop, pricePack = :pricePack, priceBks = :priceBks, " +
+            "priceHet = :priceHet, priceGantung = :priceGantung, priceKarung = :priceKarung, " +
             "priceLiterQuarter = :priceLiterQuarter, priceLiterHalf = :priceLiterHalf, " +
             "priceLiterThreeQuarter = :priceLiterThreeQuarter, priceLiterOne = :priceLiterOne, " +
             "priceKgQuarter = :priceKgQuarter, priceKgHalf = :priceKgHalf, " +
@@ -60,6 +61,9 @@ interface WaroengkuDao {
         priceSlop: Long?,
         pricePack: Long?,
         priceBks: Long?,
+        priceHet: Long?,
+        priceGantung: Long?,
+        priceKarung: Long?,
         priceLiterQuarter: Long?,
         priceLiterHalf: Long?,
         priceLiterThreeQuarter: Long?,

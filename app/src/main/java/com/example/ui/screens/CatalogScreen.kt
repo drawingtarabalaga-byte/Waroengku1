@@ -1,5 +1,11 @@
 package com.example.ui.screens
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -38,6 +44,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.AlertDialog
@@ -73,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.i18n.AppStrings
 import com.example.data.i18n.labelForUnit
+import com.example.data.model.AppLanguage
 import com.example.data.model.PriceUnit
 import com.example.data.model.PriceUnitCategory
 import com.example.data.model.Product
@@ -83,12 +91,15 @@ import com.example.ui.components.PriceFormState
 import com.example.ui.components.QuantityStepper
 import com.example.ui.components.TwoSecondHoldContainer
 import com.example.ui.theme.JetBrainsMono
+import com.example.util.VoiceAction
+import com.example.util.VoiceCommandParser
 import com.example.util.formatRupiah
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CatalogScreen(
     strings: AppStrings,
+    language: AppLanguage,
     allProducts: List<Product>,
     filteredProducts: List<Product>,
     searchQuery: String,
@@ -102,6 +113,7 @@ fun CatalogScreen(
     ) -> Unit,
     onDeleteProduct: (productId: String) -> Unit,
     onNavigateToCreate: () -> Unit,
+    onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var expandedProductId by remember { mutableStateOf<String?>(null) }
@@ -111,6 +123,50 @@ fun CatalogScreen(
     var actionSheetProduct by remember { mutableStateOf<Product?>(null) }
     var editingProduct by remember { mutableStateOf<Product?>(null) }
     var deletingProduct by remember { mutableStateOf<Product?>(null) }
+
+    val voiceLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+                .orEmpty()
+            if (spoken.isNotEmpty()) {
+                when (val action = VoiceCommandParser.parse(spoken, allProducts)) {
+                    is VoiceAction.SearchOnly -> {
+                        onSearchQueryChange(action.query)
+                    }
+                    is VoiceAction.AddToCart -> {
+                        onAddToCart(action.product, action.unit, action.unitPrice, action.quantity)
+                        onSearchQueryChange("")
+                        expandedProductId = null
+                    }
+                    is VoiceAction.Ambiguous -> {
+                        onSearchQueryChange(action.searchQuery)
+                        onShowMessage(
+                            strings.voiceAmbiguousFormat.format(action.matchCount, action.searchQuery)
+                        )
+                    }
+                    is VoiceAction.UnitNotAvailable -> {
+                        onSearchQueryChange(action.product.name)
+                        expandedProductId = action.product.id
+                        onShowMessage(
+                            strings.voiceUnitMissingFormat.format(
+                                strings.labelForUnit(action.requestedUnit),
+                                action.product.name
+                            )
+                        )
+                    }
+                    is VoiceAction.NotFound -> {
+                        onSearchQueryChange(action.searchQuery)
+                        onShowMessage(strings.voiceNotFoundFormat.format(action.searchQuery))
+                    }
+                }
+            }
+        }
+    }
 
     val groupedProducts = remember(filteredProducts) {
         filteredProducts.groupBy { product ->
@@ -163,12 +219,44 @@ fun CatalogScreen(
                         Icon(Icons.Rounded.Search, contentDescription = null)
                     },
                     trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { onSearchQueryChange("") },
+                                    modifier = Modifier.testTag("clear_search_button")
+                                ) {
+                                    Icon(Icons.Rounded.Close, contentDescription = strings.clearSearch)
+                                }
+                            }
                             IconButton(
-                                onClick = { onSearchQueryChange("") },
-                                modifier = Modifier.testTag("clear_search_button")
+                                onClick = {
+                                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                        putExtra(
+                                            RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                                            RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+                                        )
+                                        putExtra(
+                                            RecognizerIntent.EXTRA_LANGUAGE,
+                                            VoiceCommandParser.speechLocaleFor(language)
+                                        )
+                                        putExtra(
+                                            RecognizerIntent.EXTRA_PROMPT,
+                                            strings.voiceSearchPrompt
+                                        )
+                                    }
+                                    try {
+                                        voiceLauncher.launch(intent)
+                                    } catch (_: ActivityNotFoundException) {
+                                        onShowMessage(strings.voiceSearchUnavailable)
+                                    }
+                                },
+                                modifier = Modifier.testTag("voice_search_button")
                             ) {
-                                Icon(Icons.Rounded.Close, contentDescription = strings.clearSearch)
+                                Icon(
+                                    imageVector = Icons.Rounded.Mic,
+                                    contentDescription = strings.voiceSearchDesc,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
                             }
                         }
                     },

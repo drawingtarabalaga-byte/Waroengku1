@@ -43,6 +43,7 @@ service cloud.firestore {
     function isValidPriceUnit(unit) {
       return unit is string && unit in [
         'pcs', 'renceng', 'dus', 'slop', 'pack', 'bks',
+        'het', 'gantung', 'karung',
         '1/4 liter', '1/2 liter', '3/4 liter', '1 liter',
         '1/4 kg', '1/2 kg', '3/4 kg', '1 kg'
       ];
@@ -72,6 +73,9 @@ service cloud.firestore {
              isValidOptionalPrice(data, 'priceSlop') &&
              isValidOptionalPrice(data, 'pricePack') &&
              isValidOptionalPrice(data, 'priceBks') &&
+             isValidOptionalPrice(data, 'priceHet') &&
+             isValidOptionalPrice(data, 'priceGantung') &&
+             isValidOptionalPrice(data, 'priceKarung') &&
              isValidOptionalPrice(data, 'priceLiterQuarter') &&
              isValidOptionalPrice(data, 'priceLiterHalf') &&
              isValidOptionalPrice(data, 'priceLiterThreeQuarter') &&
@@ -129,6 +133,7 @@ service cloud.firestore {
                          incoming().keys().hasOnly([
                            'userId', 'name', 'nameLower', 'price',
                            'pricePcs', 'priceRenceng', 'priceDus', 'priceSlop', 'pricePack', 'priceBks',
+                           'priceHet', 'priceGantung', 'priceKarung',
                            'priceLiterQuarter', 'priceLiterHalf', 'priceLiterThreeQuarter', 'priceLiterOne',
                            'priceKgQuarter', 'priceKgHalf', 'priceKgThreeQuarter', 'priceKgOne',
                            'createdAt', 'updatedAt'
@@ -142,6 +147,7 @@ service cloud.firestore {
                          incoming().diff(existing()).affectedKeys().hasOnly([
                            'name', 'nameLower', 'price',
                            'pricePcs', 'priceRenceng', 'priceDus', 'priceSlop', 'pricePack', 'priceBks',
+                           'priceHet', 'priceGantung', 'priceKarung',
                            'priceLiterQuarter', 'priceLiterHalf', 'priceLiterThreeQuarter', 'priceLiterOne',
                            'priceKgQuarter', 'priceKgHalf', 'priceKgThreeQuarter', 'priceKgOne',
                            'updatedAt'
