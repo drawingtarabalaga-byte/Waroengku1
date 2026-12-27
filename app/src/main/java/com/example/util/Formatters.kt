@@ -30,7 +30,12 @@ fun formatReceiptDate(date: Date = Date(), languageCode: String = "id"): String 
 fun formatPhoneDisplay(raw: String): String = raw.trim()
 
 fun formatQuantityWithUnit(quantity: Long, unit: PriceUnit): String = when (unit) {
-    PriceUnit.PCS, PriceUnit.RENCENG, PriceUnit.DUS -> "$quantity ${unit.code}"
+    PriceUnit.PCS,
+    PriceUnit.RENCENG,
+    PriceUnit.DUS,
+    PriceUnit.SLOP,
+    PriceUnit.PACK,
+    PriceUnit.BKS -> "$quantity ${unit.code}"
     PriceUnit.LITER_1 -> "$quantity liter"
     PriceUnit.KG_1 -> "$quantity kg"
     PriceUnit.LITER_1_4,

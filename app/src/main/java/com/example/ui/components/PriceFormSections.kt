@@ -53,6 +53,9 @@ class PriceFormState(initial: ProductPrices = ProductPrices()) {
     var pcsRaw by mutableStateOf(initial.pcs?.toString() ?: "")
     var rencengRaw by mutableStateOf(initial.renceng?.toString() ?: "")
     var dusRaw by mutableStateOf(initial.dus?.toString() ?: "")
+    var slopRaw by mutableStateOf(initial.slop?.toString() ?: "")
+    var packRaw by mutableStateOf(initial.pack?.toString() ?: "")
+    var bksRaw by mutableStateOf(initial.bks?.toString() ?: "")
 
     var literQuarterRaw by mutableStateOf(initial.literQuarter?.toString() ?: "")
     var literHalfRaw by mutableStateOf(initial.literHalf?.toString() ?: "")
@@ -79,6 +82,9 @@ class PriceFormState(initial: ProductPrices = ProductPrices()) {
         pcsRaw = ""
         rencengRaw = ""
         dusRaw = ""
+        slopRaw = ""
+        packRaw = ""
+        bksRaw = ""
         literQuarterRaw = ""
         literHalfRaw = ""
         literThreeQuarterRaw = ""
@@ -98,7 +104,7 @@ class PriceFormState(initial: ProductPrices = ProductPrices()) {
 
     fun parseAndValidate(strings: AppStrings): ParseResult {
         val rawFields = listOf(
-            pcsRaw, rencengRaw, dusRaw,
+            pcsRaw, rencengRaw, dusRaw, slopRaw, packRaw, bksRaw,
             literQuarterRaw, literHalfRaw, literThreeQuarterRaw, literOneRaw,
             kgQuarterRaw, kgHalfRaw, kgThreeQuarterRaw, kgOneRaw
         )
@@ -118,14 +124,17 @@ class PriceFormState(initial: ProductPrices = ProductPrices()) {
             pcs = values[0],
             renceng = values[1],
             dus = values[2],
-            literQuarter = values[3],
-            literHalf = values[4],
-            literThreeQuarter = values[5],
-            literOne = values[6],
-            kgQuarter = values[7],
-            kgHalf = values[8],
-            kgThreeQuarter = values[9],
-            kgOne = values[10]
+            slop = values[3],
+            pack = values[4],
+            bks = values[5],
+            literQuarter = values[6],
+            literHalf = values[7],
+            literThreeQuarter = values[8],
+            literOne = values[9],
+            kgQuarter = values[10],
+            kgHalf = values[11],
+            kgThreeQuarter = values[12],
+            kgOne = values[13]
         )
         return if (!prices.hasAnyPrice()) {
             ParseResult.Invalid(strings.errAtLeastOnePrice)
@@ -192,6 +201,48 @@ fun MultiUnitPriceFieldsSection(
             imeAction = ImeAction.Next,
             onDone = null,
             testTag = "${tagPrefix}_price_dus_input"
+        )
+
+        UnitPriceTextField(
+            value = state.slopRaw,
+            onValueChange = {
+                state.slopRaw = sanitizeDigitsOnly(it).take(10)
+                onAnyChange()
+            },
+            label = strings.labelPriceSlop,
+            placeholder = strings.optionalHint,
+            isError = hasError,
+            imeAction = ImeAction.Next,
+            onDone = null,
+            testTag = "${tagPrefix}_price_slop_input"
+        )
+
+        UnitPriceTextField(
+            value = state.packRaw,
+            onValueChange = {
+                state.packRaw = sanitizeDigitsOnly(it).take(10)
+                onAnyChange()
+            },
+            label = strings.labelPricePack,
+            placeholder = strings.optionalHint,
+            isError = hasError,
+            imeAction = ImeAction.Next,
+            onDone = null,
+            testTag = "${tagPrefix}_price_pack_input"
+        )
+
+        UnitPriceTextField(
+            value = state.bksRaw,
+            onValueChange = {
+                state.bksRaw = sanitizeDigitsOnly(it).take(10)
+                onAnyChange()
+            },
+            label = strings.labelPriceBks,
+            placeholder = strings.optionalHint,
+            isError = hasError,
+            imeAction = ImeAction.Next,
+            onDone = null,
+            testTag = "${tagPrefix}_price_bks_input"
         )
 
         // Expandable Per Liter section (1/4, 1/2, 3/4, 1 liter)

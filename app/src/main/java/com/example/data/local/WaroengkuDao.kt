@@ -36,6 +36,7 @@ interface WaroengkuDao {
     @Query(
         "UPDATE products SET name = :name, nameLower = :nameLower, price = :price, " +
             "pricePcs = :pricePcs, priceRenceng = :priceRenceng, priceDus = :priceDus, " +
+            "priceSlop = :priceSlop, pricePack = :pricePack, priceBks = :priceBks, " +
             "priceLiterQuarter = :priceLiterQuarter, priceLiterHalf = :priceLiterHalf, " +
             "priceLiterThreeQuarter = :priceLiterThreeQuarter, priceLiterOne = :priceLiterOne, " +
             "priceKgQuarter = :priceKgQuarter, priceKgHalf = :priceKgHalf, " +
@@ -50,6 +51,9 @@ interface WaroengkuDao {
         pricePcs: Long?,
         priceRenceng: Long?,
         priceDus: Long?,
+        priceSlop: Long?,
+        pricePack: Long?,
+        priceBks: Long?,
         priceLiterQuarter: Long?,
         priceLiterHalf: Long?,
         priceLiterThreeQuarter: Long?,
