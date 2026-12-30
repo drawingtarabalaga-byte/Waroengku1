@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,10 +18,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DeleteSweep
@@ -28,12 +31,16 @@ import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.RemoveDone
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,7 +67,9 @@ import com.example.data.i18n.AppStrings
 import com.example.data.i18n.labelForUnit
 import com.example.data.model.AppLanguage
 import com.example.data.model.CartItem
+import com.example.data.model.CartSortOrder
 import com.example.data.model.WarungProfile
+import com.example.data.model.sortedByOrder
 import com.example.ui.components.EmptyStateIllustratedCard
 import com.example.ui.components.TwoSecondHoldContainer
 import com.example.ui.theme.JetBrainsMono
@@ -73,6 +82,8 @@ fun CartScreen(
     language: AppLanguage,
     profile: WarungProfile?,
     cartItems: List<CartItem>,
+    sortOrder: CartSortOrder,
+    onSortOrderChange: (CartSortOrder) -> Unit,
     onUpdateQuantity: (cartItemId: String, newQty: Long) -> Unit,
     onToggleChecked: (CartItem) -> Unit,
     onMarkAll: (Boolean) -> Unit,
@@ -86,6 +97,7 @@ fun CartScreen(
     var showClearDialog by remember { mutableStateOf(false) }
     var showShareSheet by remember { mutableStateOf(false) }
 
+    val sortedCartItems = remember(cartItems, sortOrder) { cartItems.sortedByOrder(sortOrder) }
     val grandTotal = remember(cartItems) { cartItems.sumOf { it.subtotal } }
     val totalPcs = remember(cartItems) { cartItems.sumOf { it.quantity } }
     val checkedCount = remember(cartItems) { cartItems.count { it.checked } }
@@ -212,8 +224,78 @@ fun CartScreen(
                     }
                 }
 
+                // Sort Controls (Alphabetical / Input Order / Newest First)
                 Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = strings.cartSortLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FilterChip(
+                        selected = sortOrder == CartSortOrder.ALPHABETICAL,
+                        onClick = { onSortOrderChange(CartSortOrder.ALPHABETICAL) },
+                        label = { Text(strings.sortAlphabetical, maxLines = 1) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.SortByAlpha,
+                                contentDescription = null,
+                                modifier = Modifier.size(FilterChipDefaults.IconSize)
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        ),
+                        modifier = Modifier.testTag("cart_sort_alphabetical")
+                    )
+                    FilterChip(
+                        selected = sortOrder == CartSortOrder.INPUT_ORDER,
+                        onClick = { onSortOrderChange(CartSortOrder.INPUT_ORDER) },
+                        label = { Text(strings.sortInputOrder, maxLines = 1) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Schedule,
+                                contentDescription = null,
+                                modifier = Modifier.size(FilterChipDefaults.IconSize)
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        ),
+                        modifier = Modifier.testTag("cart_sort_input_order")
+                    )
+                    FilterChip(
+                        selected = sortOrder == CartSortOrder.NEWEST_FIRST,
+                        onClick = { onSortOrderChange(CartSortOrder.NEWEST_FIRST) },
+                        label = { Text(strings.sortNewestFirst, maxLines = 1) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.ArrowUpward,
+                                contentDescription = null,
+                                modifier = Modifier.size(FilterChipDefaults.IconSize)
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        ),
+                        modifier = Modifier.testTag("cart_sort_newest_first")
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -238,7 +320,7 @@ fun CartScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(cartItems, key = { it.id }) { item ->
+                    items(sortedCartItems, key = { it.id }) { item ->
                         CartItemCard(
                             item = item,
                             strings = strings,
@@ -408,7 +490,7 @@ fun CartScreen(
             strings = strings,
             language = language,
             profile = profile,
-            cartItems = cartItems,
+            cartItems = sortedCartItems,
             onDismiss = { showShareSheet = false },
             onShowMessage = onShowMessage
         )

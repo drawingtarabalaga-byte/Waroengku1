@@ -73,6 +73,7 @@ import com.example.data.i18n.stringsFor
 import com.example.data.model.AppLanguage
 import com.example.data.model.AppTab
 import com.example.data.model.CartItem
+import com.example.data.model.CartSortOrder
 import com.example.data.model.PriceUnit
 import com.example.data.model.Product
 import com.example.data.model.ProductPrices
@@ -100,6 +101,7 @@ fun WaroengkuApp() {
     val prefsStore = remember(context) { UserPreferencesStore(context.applicationContext) }
     val currentLanguage by prefsStore.language.collectAsStateWithLifecycle(initialValue = AppLanguage.ID)
     val isDarkTheme by prefsStore.darkTheme.collectAsStateWithLifecycle(initialValue = false)
+    val cartSortOrder by prefsStore.cartSortOrder.collectAsStateWithLifecycle(initialValue = CartSortOrder.INPUT_ORDER)
     val strings = remember(currentLanguage) { stringsFor(currentLanguage) }
 
     val auth = remember { Firebase.auth }
@@ -116,6 +118,7 @@ fun WaroengkuApp() {
                     prefsStore = prefsStore,
                     currentLanguage = currentLanguage,
                     isDarkTheme = isDarkTheme,
+                    cartSortOrder = cartSortOrder,
                     strings = strings
                 )
             }
@@ -129,6 +132,7 @@ private fun AuthenticatedWaroengku(
     prefsStore: UserPreferencesStore,
     currentLanguage: AppLanguage,
     isDarkTheme: Boolean,
+    cartSortOrder: CartSortOrder,
     strings: AppStrings
 ) {
     val context = LocalContext.current
@@ -353,9 +357,13 @@ private fun AuthenticatedWaroengku(
                     allProducts = allProducts,
                     filteredProducts = filteredProducts,
                     cartItems = cartItems,
+                    cartSortOrder = cartSortOrder,
                     searchQuery = searchQuery,
                     isSaving = isSaving,
                     snackbarHostState = snackbarHostState,
+                    onCartSortOrderChange = { order ->
+                        scope.launch { prefsStore.setCartSortOrder(order) }
+                    },
                     onSearchQueryChange = viewModel::setSearchQuery,
                     onAddProduct = { name, prices, onSuccess ->
                         viewModel.addProduct(name, prices, strings.msgProductAdded, onSuccess)
@@ -447,9 +455,11 @@ private fun MainWaroengkuScaffold(
     allProducts: List<Product>,
     filteredProducts: List<Product>,
     cartItems: List<CartItem>,
+    cartSortOrder: CartSortOrder,
     searchQuery: String,
     isSaving: Boolean,
     snackbarHostState: SnackbarHostState,
+    onCartSortOrderChange: (CartSortOrder) -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onAddProduct: (String, ProductPrices, () -> Unit) -> Unit,
     onUpdateProduct: (String, String, ProductPrices, () -> Unit) -> Unit,
@@ -467,10 +477,10 @@ private fun MainWaroengkuScaffold(
     onDeleteAccount: () -> Unit,
     onShowMessage: (String) -> Unit
 ) {
-    var currentTab by rememberSaveable { mutableStateOf(AppTab.CREATE) }
+    var currentTab by rememberSaveable { mutableStateOf(AppTab.CATALOG) }
 
-    BackHandler(enabled = currentTab != AppTab.CREATE) {
-        currentTab = AppTab.CREATE
+    BackHandler(enabled = currentTab != AppTab.CATALOG) {
+        currentTab = AppTab.CATALOG
     }
 
     val destinations = remember(strings) {
@@ -614,6 +624,8 @@ private fun MainWaroengkuScaffold(
                             language = currentLanguage,
                             profile = profile,
                             cartItems = cartItems,
+                            sortOrder = cartSortOrder,
+                            onSortOrderChange = onCartSortOrderChange,
                             onUpdateQuantity = onUpdateCartQty,
                             onToggleChecked = onToggleCartChecked,
                             onMarkAll = onMarkAllCart,

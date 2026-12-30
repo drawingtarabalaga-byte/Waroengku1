@@ -95,6 +95,17 @@ enum class AppTab {
     PROFILE
 }
 
+enum class CartSortOrder(val code: String) {
+    ALPHABETICAL("alphabetical"),
+    INPUT_ORDER("input_order"),
+    NEWEST_FIRST("newest_first");
+
+    companion object {
+        fun fromCode(code: String?): CartSortOrder =
+            entries.firstOrNull { it.code == code } ?: INPUT_ORDER
+    }
+}
+
 enum class SharePriceMode {
     WITH_PRICES,
     WITHOUT_PRICES
@@ -219,4 +230,18 @@ data class CartItem(
     val updatedAtMillis: Long = System.currentTimeMillis()
 ) {
     val subtotal: Long get() = unitPrice * quantity
+}
+
+fun List<CartItem>.sortedByOrder(order: CartSortOrder): List<CartItem> = when (order) {
+    CartSortOrder.ALPHABETICAL -> sortedWith(
+        compareBy({ it.productName.lowercase() }, { it.unit.ordinal })
+    )
+    CartSortOrder.INPUT_ORDER -> sortedWith(
+        compareBy({ it.createdAtMillis }, { it.productName.lowercase() }, { it.unit.ordinal })
+    )
+    CartSortOrder.NEWEST_FIRST -> sortedWith(
+        compareByDescending<CartItem> { it.createdAtMillis }
+            .thenBy { it.productName.lowercase() }
+            .thenBy { it.unit.ordinal }
+    )
 }

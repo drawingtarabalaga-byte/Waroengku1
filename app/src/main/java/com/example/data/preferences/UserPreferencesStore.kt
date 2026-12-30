@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.AppLanguage
+import com.example.data.model.CartSortOrder
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -17,6 +18,7 @@ private val Context.waroengkuDataStore: DataStore<Preferences> by preferencesDat
 class UserPreferencesStore(private val context: Context) {
     private val keyLanguage = stringPreferencesKey("language_code")
     private val keyDarkTheme = booleanPreferencesKey("dark_theme")
+    private val keyCartSortOrder = stringPreferencesKey("cart_sort_order")
 
     val language: Flow<AppLanguage> = context.waroengkuDataStore.data.map { prefs ->
         AppLanguage.fromCode(prefs[keyLanguage])
@@ -24,6 +26,10 @@ class UserPreferencesStore(private val context: Context) {
 
     val darkTheme: Flow<Boolean> = context.waroengkuDataStore.data.map { prefs ->
         prefs[keyDarkTheme] ?: false
+    }
+
+    val cartSortOrder: Flow<CartSortOrder> = context.waroengkuDataStore.data.map { prefs ->
+        CartSortOrder.fromCode(prefs[keyCartSortOrder])
     }
 
     private fun cloudInitKey(uid: String) = booleanPreferencesKey("cloud_initialized_$uid")
@@ -46,6 +52,12 @@ class UserPreferencesStore(private val context: Context) {
     suspend fun setDarkTheme(enabled: Boolean) {
         context.waroengkuDataStore.edit { prefs ->
             prefs[keyDarkTheme] = enabled
+        }
+    }
+
+    suspend fun setCartSortOrder(order: CartSortOrder) {
+        context.waroengkuDataStore.edit { prefs ->
+            prefs[keyCartSortOrder] = order.code
         }
     }
 }
